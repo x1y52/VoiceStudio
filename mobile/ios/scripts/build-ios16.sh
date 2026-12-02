@@ -17,7 +17,8 @@ python3 -m unittest discover -s mobile/ios/scripts -p 'test_ios16_bundle.py' -v
 # Preserve upstream pinned sources and licensing preparation. A cold build can
 # take a long time. GITHUB_TOKEN may be provided to avoid API rate limits.
 bash mobile/native/ios/build.sh ios
-python3 mobile/ios/scripts/prepare_resources.py
+# XcodeGen's preGenCommand runs prepare_resources.py with the required paths.
+# Running it without --output/--info-output fails; do not duplicate it here.
 xcodegen generate --spec mobile/ios/VoiceStudio/project.yml
 DERIVED="$ROOT/mobile/ios/.build-ios16"
 for configuration in Debug Release; do

@@ -92,6 +92,13 @@ class IOS16SourceTests(unittest.TestCase):
         self.assertIn('continuation.resume(returning: allowed)', compat)
         self.assertIn('.contentTransition(.numericText())', (APP / 'Features/DubComponents.swift').read_text())
 
+    def test_build_script_uses_xcodegen_resource_preparation(self):
+        build = (IOS / 'scripts/build-ios16.sh').read_text()
+        project = (APP / 'project.yml').read_text()
+        self.assertNotRegex(build, r'python3 mobile/ios/scripts/prepare_resources\\.py(?:\\s|\\n|$)')
+        self.assertIn('preGenCommand: python3 ../scripts/prepare_resources.py --output', project)
+        self.assertIn('xcodegen generate --spec mobile/ios/VoiceStudio/project.yml', build)
+
     def test_widget_retains_both_background_paths(self):
         text = (IOS / 'VoiceStudioWidget/PhoneWidget.swift').read_text()
         self.assertIn('if #available(iOS 17.0, *)', text)

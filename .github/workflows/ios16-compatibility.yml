@@ -11,7 +11,7 @@ permissions:
 jobs:
   build-ios16:
     runs-on: macos-26-intel
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install build tools
@@ -25,8 +25,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: bash mobile/ios/scripts/build-ios16.sh
-      - name: Run Swift Package unit tests, including Combine observation
-        run: bash mobile/ios/scripts/check-swift.sh test
       - name: Package unsigned IPA for TrollStore-compatible installers
         env:
           APP_PATH: mobile/ios/.build-ios16/Build/Products/Release-iphoneos/VoiceStudio.app
@@ -61,3 +59,7 @@ jobs:
             mobile/ios/.build-ios16/VoiceStudio-iOS16-UNSIGNED-app.zip
             mobile/ios/.build-ios16/ios16-*-bundle-verification.json
           if-no-files-found: error
+      # Upload the IPA before the broad SwiftPM suite. A slow or cancelled test
+      # must not hide an already successful Xcode app build from the artifact.
+      - name: Run Swift Package unit tests, including Combine observation
+        run: bash mobile/ios/scripts/check-swift.sh test

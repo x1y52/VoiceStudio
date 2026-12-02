@@ -59,6 +59,7 @@ jobs:
             mobile/ios/.build-ios16/VoiceStudio-iOS16-UNSIGNED-app.zip
             mobile/ios/.build-ios16/ios16-*-bundle-verification.json
           if-no-files-found: error
+          include-hidden-files: true
       # Upload the IPA before the broad SwiftPM suite. A slow or cancelled test
       # must not hide an already successful Xcode app build from the artifact.
       - name: Run Swift Package unit tests, including Combine observation

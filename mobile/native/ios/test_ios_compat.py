@@ -183,6 +183,33 @@ class BuildParameterTests(unittest.TestCase):
         self.assertEqual((adapted / 'build-ios.sh').read_text().count('-DDEPLOYMENT_TARGET=16.0'), 3)
         self.assertIn('13.0', (original / 'build-ios.sh').read_text())
 
+    def test_source_copy_preserves_relative_and_dangling_symlinks(self):
+        # /tmp permits symlink fixtures in restricted iSH workspaces.
+        with tempfile.TemporaryDirectory(prefix='ios16-source-links-') as temp:
+            original = Path(temp) / 'sherpa'
+            original.mkdir()
+            newline = chr(10)
+            (original / 'build-ios.sh').write_text(
+                ('-DDEPLOYMENT_TARGET=13.0' + newline) * 3 + '<string>13.0</string>' + newline)
+            assets = original / 'assets'
+            assets.mkdir()
+            (assets / 'present.txt').write_text('verified fixture')
+            links = {
+                'present-link': 'assets/present.txt',
+                'directory-link': 'assets',
+                'optional-asset-link': 'assets/not-downloaded.png',
+            }
+            for filename, destination in links.items():
+                (original / filename).symlink_to(destination)
+            adapted = builder.ios_source(original, Path(temp) / 'out', 'sherpa')
+            for filename, destination in links.items():
+                self.assertTrue((adapted / filename).is_symlink())
+                self.assertEqual((adapted / filename).readlink(), Path(destination))
+                self.assertEqual((original / filename).readlink(), Path(destination))
+            self.assertEqual((adapted / 'present-link').read_text(), 'verified fixture')
+            self.assertFalse((adapted / 'optional-asset-link').exists())
+            self.assertIn('verified fixture', (adapted / 'directory-link/present.txt').read_text())
+
     def test_llama_source_targets_16_and_never_retargets_binary(self):
         original = self.source('llama')
         adapted = builder.ios_source(original, self.root / 'out', 'llama')

@@ -38,7 +38,9 @@ def ios_environment():
 def ios_source(verified, output, name):
     """Adapt only private, verified source copies; reject upstream script drift."""
     target = output / (name + '-source')
-    shutil.copytree(verified, target)
+    # Preserve verified upstream symlinks instead of dereferencing links whose
+    # targets are optional assets or unused by the iOS build.
+    shutil.copytree(verified, target, symlinks=True)
     filename = 'build-ios.sh' if name == 'sherpa' else 'build-xcframework.sh'
     script = target / filename
     content = script.read_text()

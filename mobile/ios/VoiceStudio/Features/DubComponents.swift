@@ -39,7 +39,7 @@ struct DubGlyph: View {
 
 /// The one big call to action on Dub: pick the media to dub.
 struct DubSourceButton: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     let action: () -> Void
     var body: some View {
@@ -66,7 +66,7 @@ struct DubFileCard: View {
         HStack(spacing: VSTokens.spacingGap) {
             Image(systemName: "film.fill").font(.title3).foregroundStyle(theme.color("messageAction"))
                 .frame(width: 44, height: 44).background(theme.color("messageSurface"), in: Circle())
-                .symbolEffect(.bounce, value: name).accessibilityHidden(true)
+                .studioBounce(value: name).accessibilityHidden(true)
             SelectedFileRow(name: name, remove: remove)
         }
         .padding(Theme.compactInset)
@@ -109,14 +109,14 @@ struct DubTiles<Content: View>: View {
 }
 
 struct DubConsentRow: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @Binding var isOn: Bool
     var body: some View {
         HStack(spacing: VSTokens.spacingGap) {
             Image(systemName: isOn ? "checkmark.shield.fill" : "shield").font(.title3)
                 .foregroundStyle(theme.color(isOn ? "messageAction" : "iconMuted"))
-                .contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: isOn).accessibilityHidden(true)
+                .studioSymbolReplace().studioBounce(value: isOn).accessibilityHidden(true)
             Toggle(model.t("mobile.simple.voice_consent"), isOn: $isOn).font(.subheadline).frame(minHeight: 44)
             InfoButton(title: model.t("mobile.voices.consent_title"), detail: model.t("mobile.voices.consent_body"))
         }
@@ -127,7 +127,7 @@ struct DubConsentRow: View {
 
 /// A running or paused job: live glyph, stage, percent and a thin progress bar.
 struct DubJobCard<Actions: View>: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     let title: String
     let stage: String
@@ -158,13 +158,13 @@ struct DubJobCard<Actions: View>: View {
 }
 
 struct DubStartButton: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     var busy = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             Label { Text(model.t("mobile.dub.start")).font(.headline) } icon: {
-                Image(systemName: "waveform").symbolEffect(.variableColor.iterative.reversing, isActive: busy)
+                Image(systemName: "waveform").studioVariableColor(isActive: busy)
             }.frame(maxWidth: .infinity)
         }.studioButton(.primary).accessibilityIdentifier("dub.start")
             .padding(.horizontal, Theme.compactInset).padding(.vertical, VSTokens.spacingGap / 2)

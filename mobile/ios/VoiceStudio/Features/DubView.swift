@@ -2,7 +2,7 @@ import SwiftUI
 import VoiceStudioKit
 
 struct DubView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @State private var preference: TaskLocation?
     private var route: TaskRoute { LocalRouting.route(preference: preference,installed: model.phone.dubReady,paired: model.connection.client != nil) }
     var body: some View {
@@ -21,9 +21,9 @@ import VoiceStudioKit
 import UniformTypeIdentifiers
 
 struct ComputerDubView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
-    @State private var upload = BackgroundUpload.shared
+    @ObservedObject private var upload = BackgroundUpload.shared
     @State private var importing = false
     @State private var selectedFile: SelectedMedia?
     @State private var sourceURL = ""
@@ -114,7 +114,7 @@ struct ComputerDubView: View {
         .sheet(isPresented: $selectingLanguages) {
             LanguageSelectionSheet(selection: selected, includesUnavailable: true) { selected = $0 }
         }
-        .onChange(of: sourceURL) { _, value in if !value.isEmpty { selectedFile = nil } }
+        .onChange(of: sourceURL) { value in if !value.isEmpty { selectedFile = nil } }
         .refreshable { await model.perform { model.dubHistory = try await model.api().dubHistory() }; model.monitor() }
     }
     private func translationChoice(_ allowed: Bool) -> some View {

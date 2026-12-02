@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 import UIKit
 import VoiceStudioKit
 @preconcurrency import BackgroundTasks
@@ -22,7 +22,7 @@ struct PhoneJobState: Sendable {
     var engineStage: EngineProgress.Stage = .loading
 }
 /// Owns user-started inference independently of screens. Saved steps, rather than an OS grant, provide durability.
-@MainActor @Observable final class PhoneJobs {
+@MainActor final class PhoneJobs: ObservableObject {
     static let shared = PhoneJobs()
     typealias Operation = @Sendable (@escaping EngineProgressHandler) async throws -> PhoneJobResult
     private struct Recipe {
@@ -33,20 +33,20 @@ struct PhoneJobState: Sendable {
         let identity: PhoneJobResumeIdentity
         let operation: Operation
     }
-    private(set) var states: [String:PhoneJobState] = [:]
-    var allowCPUFallback = UserDefaults.standard.bool(forKey: "jobs.cpu-fallback") {
+    @Published private(set) var states: [String:PhoneJobState] = [:]
+    @Published var allowCPUFallback = UserDefaults.standard.bool(forKey: "jobs.cpu-fallback") {
         didSet { UserDefaults.standard.set(allowCPUFallback,forKey: "jobs.cpu-fallback") }
     }
-    @ObservationIgnored var diagnosticFailureObservation: (@MainActor () -> CompanionDiagnosticObservation?)?
-    @ObservationIgnored var onFailure: (@MainActor (String, any Error, CompanionDiagnosticObservation?) -> Void)?
-    @ObservationIgnored private var tasks: [String:Task<Void,Never>] = [:]
-    @ObservationIgnored private var recipes: [String:Recipe] = [:]
-    @ObservationIgnored private var modes: [String:NativeComputeMode] = [:]
-    @ObservationIgnored private var stops: [String:PhoneJobRestartGate] = [:]
-    @ObservationIgnored private var grants: [String:UIBackgroundTaskIdentifier] = [:]
-    @ObservationIgnored private var continued: [String:ContinuedTaskBox] = [:]
-    @ObservationIgnored private var schedulerIDs: [String:String] = [:]
-    @ObservationIgnored private var observer: NSObjectProtocol?
+    var diagnosticFailureObservation: (@MainActor () -> CompanionDiagnosticObservation?)?
+    var onFailure: (@MainActor (String, any Error, CompanionDiagnosticObservation?) -> Void)?
+    private var tasks: [String:Task<Void,Never>] = [:]
+    private var recipes: [String:Recipe] = [:]
+    private var modes: [String:NativeComputeMode] = [:]
+    private var stops: [String:PhoneJobRestartGate] = [:]
+    private var grants: [String:UIBackgroundTaskIdentifier] = [:]
+    private var continued: [String:ContinuedTaskBox] = [:]
+    private var schedulerIDs: [String:String] = [:]
+    private var observer: NSObjectProtocol?
     private init() {
         UIDevice.current.isBatteryMonitoringEnabled = true
         observer = NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification,object: nil,queue: .main) { _ in

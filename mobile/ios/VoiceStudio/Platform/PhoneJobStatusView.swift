@@ -8,8 +8,8 @@ struct PhoneJobStatusView: View {
     let cpuFallbackSupported: Bool
     var resumeIdentity: String? = nil
     var onResume: (@MainActor () -> Void)? = nil
-    @Environment(AppModel.self) private var model
-    private var jobs: PhoneJobs { .shared }
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject private var jobs = PhoneJobs.shared
     var body: some View {
         VStack(alignment: .leading,spacing: VSTokens.spacingGap/2) {
             if let state = jobs.states[id],state.running || state.paused {
@@ -26,7 +26,7 @@ struct PhoneJobStatusView: View {
                 Button(model.t("mobile.jobs.resume_checkpoint"),systemImage: "play.fill") { if let onResume { onResume() } else { jobs.resume(id: id,identity: resumeIdentity) } }.studioButton(.tertiary)
             }
         }
-        .onChange(of: resumeIdentity,initial: true) { _,identity in jobs.discardStaleResume(id: id,identity: identity) }
-        .onChange(of: jobs.states[id]?.running) { _,_ in jobs.discardStaleResume(id: id,identity: resumeIdentity) }
+        .studioOnChange(of: resumeIdentity,initial: true) { identity in jobs.discardStaleResume(id: id,identity: identity) }
+        .onChange(of: jobs.states[id]?.running) { _ in jobs.discardStaleResume(id: id,identity: resumeIdentity) }
     }
 }

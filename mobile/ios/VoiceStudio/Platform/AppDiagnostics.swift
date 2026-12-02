@@ -1,30 +1,30 @@
 import Foundation
-import Observation
+import Combine
 import MetricKit
 import VoiceStudioKit
 
 /// App-owned consent presentation, separate from the existing analytics choice.
-@MainActor @Observable final class AppDiagnostics {
-    private(set) var enabled = false
-    private(set) var prompted = false
-    private(set) var ready = false
+@MainActor final class AppDiagnostics: ObservableObject {
+    @Published private(set) var enabled = false
+    @Published private(set) var prompted = false
+    @Published private(set) var ready = false
     // Completing the optional startup check does not grant reporting authority.
-    private(set) var initialCheckCompleted = false
-    private(set) var available = false
-    private(set) var saving = false
-    private(set) var errorKey: String?
-    private(set) var observationRevision: Int64 = 0
-    private(set) var stallThresholdMs: Int64 = 600_000
-    @ObservationIgnored private var reporter: DiagnosticReports?
-    @ObservationIgnored private var subscriber: AppDiagnosticSubscriber?
-    @ObservationIgnored private var statusTask: Task<Void, Never>?
-    @ObservationIgnored private var hardKillCleanupTask: Task<Void, Never>?
-    @ObservationIgnored private var started = false
-    @ObservationIgnored private let disabled: Bool
-    @ObservationIgnored private let injectedFixture: Bool
-    @ObservationIgnored private var declinedThisRun = false
-    @ObservationIgnored private var lastChoice = false
-    @ObservationIgnored private var choiceGeneration: UInt64 = 0
+    @Published private(set) var initialCheckCompleted = false
+    @Published private(set) var available = false
+    @Published private(set) var saving = false
+    @Published private(set) var errorKey: String?
+    @Published private(set) var observationRevision: Int64 = 0
+    @Published private(set) var stallThresholdMs: Int64 = 600_000
+    private var reporter: DiagnosticReports?
+    private var subscriber: AppDiagnosticSubscriber?
+    private var statusTask: Task<Void, Never>?
+    private var hardKillCleanupTask: Task<Void, Never>?
+    private var started = false
+    private let disabled: Bool
+    private let injectedFixture: Bool
+    private var declinedThisRun = false
+    private var lastChoice = false
+    private var choiceGeneration: UInt64 = 0
     init(disabled: Bool = false, reporter: DiagnosticReports? = nil) {
         self.disabled = disabled; self.reporter = reporter; self.injectedFixture = reporter != nil
         if disabled { ready = true; prompted = true; initialCheckCompleted = true }

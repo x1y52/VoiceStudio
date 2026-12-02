@@ -2,7 +2,7 @@ import SwiftUI
 import VoiceStudioKit
 
 struct LocalAPIView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.scenePhase) private var phase
     @State private var lan = false
     @State private var speech = true
@@ -64,8 +64,8 @@ struct LocalAPIView: View {
         }
         .navigationTitle(model.t("mobile.host.title")).navigationBarTitleDisplayMode(.inline)
         .task { await model.phone.refresh() }
-        .onChange(of: speechModel?.id) { _,_ in speaker = "0" }
-        .onChange(of: phase) { _,value in if value != .active { stop() } }
+        .onChange(of: speechModel?.id) { _ in speaker = "0" }
+        .onChange(of: phase) { value in if value != .active { stop() } }
         .onDisappear { stop() }
     }
     private func modelPicker(_ task: String,_ capability: ModelCapability) -> some View {

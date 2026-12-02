@@ -30,7 +30,7 @@ private struct SupportCatalog: Decodable, Sendable {
 }
 
 struct DonateView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     var body: some View {
         SupportPage(titleKey: "mobile.support.donate", icon: "heart", headingKey: "donate.hero_title", detailKey: "donate.hero_desc") {
@@ -51,7 +51,7 @@ struct DonateView: View {
 }
 
 struct ProView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     private let benefits = [
         ("automation", "square.stack.3d.up"), ("history", "clock.arrow.circlepath"),
@@ -77,7 +77,7 @@ struct ProView: View {
 }
 
 struct OtherAppsView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     var body: some View {
         SupportPage(titleKey: "mobile.support.other_apps", icon: "square.grid.2x2", headingKey: "mobile.support.other_apps", detailKey: "mobile.support.other_apps_intro") {
@@ -106,7 +106,7 @@ private struct SupportPage<Content: View>: View {
     let headingKey: String
     let detailKey: String
     @ViewBuilder let content: () -> Content
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     var body: some View {
         ScrollView {
@@ -129,7 +129,7 @@ private struct SupportExternalCard: View {
     let detailKey: String
     let url: URL
     let icon: String
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     var body: some View {
         Link(destination: url) {

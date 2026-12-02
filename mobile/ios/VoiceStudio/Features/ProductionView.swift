@@ -21,7 +21,7 @@ struct ProductionVoiceRenderer: Sendable {
 
 struct ProductionView: View {
     let kind: String
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @State private var project = ProductionProject(kind: "stories",title: "")
     @State private var projects: [ProductionProject] = []
@@ -36,7 +36,7 @@ struct ProductionView: View {
     private var progress: Double { PhoneJobs.shared.states[jobID]?.progress ?? 0 }
     @State private var output: URL?
     @State private var chapters: [URL] = []
-    @State private var player = AudioPlayer()
+    @StateObject private var player = AudioPlayer()
     @State private var shared: SharedFile?
     @State private var reporting: ContentReportSubject?
     @State private var importing = false

@@ -1,11 +1,11 @@
 import Foundation
 import SwiftUI
-import Observation
+import Combine
 import VoiceStudioKit
 import UserNotifications
 import BackgroundTasks
 
-@MainActor @Observable final class AppModel {
+@MainActor final class AppModel: ObservableObject {
     let phone: PhoneModels
     let diagnostics: AppDiagnostics
     let connection: ConnectionStore
@@ -14,24 +14,25 @@ import BackgroundTasks
     var profiles: [Profile] { get { hostState.profiles } set { hostState.profiles = newValue } }
     var inventory: EngineInventory? { get { hostState.inventory } set { hostState.inventory = newValue } }
     let languages = LanguageCatalog()
-    var loading = false
+    @Published var loading = false
     var history: [HistoryItem] { get { hostState.history } set { hostState.history = newValue } }
     var dubHistory: [DubHistoryItem] { get { hostState.dubHistory } set { hostState.dubHistory = newValue } }
-    var error: ClientError?
+    @Published var error: ClientError?
     /// A short confirmation key (e.g. `mobile.report.sent`) shown above the tabs.
-    var notice: String?
+    @Published var notice: String?
     /// Content-report drafts per result, kept in memory until sent.
     let reports = ContentReports(client: ContentReportClient(baseURL: ContentReportClient.baseURL(info: Bundle.main.infoDictionary)), appVersion: ContentReportClient.appVersion(info: Bundle.main.infoDictionary))
     /// The engine each computer take was generated with, from the host's engine inventory (memory only).
-    @ObservationIgnored var computerEngines: [String: String] = [:]
-    var busy = false
-    @ObservationIgnored private var activityCount = 0
-    var consentAnswered: Bool
-    var analytics: Bool { didSet { UserDefaults.standard.set(analytics, forKey: "analytics") } }
-    var notifications: Bool { didSet { UserDefaults.standard.set(notifications, forKey: "notifications") } }
-    var language: String { didSet { UserDefaults.standard.set(language, forKey: "language") } }
-    var theme: ThemePreferences { didSet { UserDefaults.standard.set(try? JSONEncoder().encode(theme), forKey: "theme") } }
+    var computerEngines: [String: String] = [:]
+    @Published var busy = false
+    private var activityCount = 0
+    @Published var consentAnswered: Bool
+    @Published var analytics: Bool { didSet { UserDefaults.standard.set(analytics, forKey: "analytics") } }
+    @Published var notifications: Bool { didSet { UserDefaults.standard.set(notifications, forKey: "notifications") } }
+    @Published var language: String { didSet { UserDefaults.standard.set(language, forKey: "language") } }
+    @Published var theme: ThemePreferences { didSet { UserDefaults.standard.set(try? JSONEncoder().encode(theme), forKey: "theme") } }
     private(set) var monitorTask: Task<Void, Never>?
+    private var stateSubscriptions = Set<AnyCancellable>()
     private var notified = Set<String>()
     private var monitorID = UUID()
     /// `mock` runs the offline smoke host (debug builds only), for SwiftUI previews.
@@ -75,9 +76,21 @@ import BackgroundTasks
         PhoneJobs.shared.diagnosticFailureObservation = { [weak self] in self?.diagnostics.failureObservation }
         PhoneJobs.shared.onFailure = { [weak self] stage, error, observation in self?.diagnostics.captureObservedFailure(error, observation: observation, stage: stage) }
         phone.onDubFinished = { [weak self] request in await self?.notifyPhone(request) }
+        // Combine does not track nested objects automatically. All these models
+        // mutate on MainActor; synchronously forward their pre-change events.
+        Publishers.MergeMany([
+            phone.objectWillChange, diagnostics.objectWillChange,
+            connection.objectWillChange, hostState.objectWillChange,
+            reports.objectWillChange, BackgroundUpload.shared.objectWillChange,
+            PhoneJobs.shared.objectWillChange
+        ]).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.objectWillChange.send() }
+        }
+            .store(in: &stateSubscriptions)
+
 
     }
-    @ObservationIgnored private let translator = L10n()
+    private let translator = L10n()
     var l10n: L10n { var value = translator; value.locale = (language.isEmpty ? Locale.current.identifier : language).replacingOccurrences(of: "_", with: "-"); return value }
     func t(_ key: String, _ params: [String: String] = [:]) -> String { l10n.t(key, params) }
     var privacyChoicesAnswered: Bool { diagnostics.allowsIncomingContent(analyticsAnswered: consentAnswered) }

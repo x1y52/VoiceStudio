@@ -3,6 +3,7 @@
 import argparse
 import base64
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,59 @@ ROOT = HERE.parents[2]
 PINS = json.loads((HERE.parent / 'pins.json').read_text())
 BUILD = HERE / 'build'
 HEADERS = ROOT / 'mobile/ios/VoiceStudioKit/Sources/VSNative/include/generated'
+IOS_DEPLOYMENT_TARGET = '16.0'
+_compat_spec = importlib.util.spec_from_file_location('native_ios_compat', HERE / 'ios_compat.py')
+_compat = importlib.util.module_from_spec(_compat_spec)
+_compat_spec.loader.exec_module(_compat)
+
+
+def verify_ios_framework(path):
+    return _compat.verify_xcframework(path, IOS_DEPLOYMENT_TARGET)
+
+
+def ios_environment():
+    # Compiler subprocesses must not inherit an accidentally newer OS floor.
+    return {**os.environ, 'IPHONEOS_DEPLOYMENT_TARGET': IOS_DEPLOYMENT_TARGET}
+
+
+def ios_source(verified, output, name):
+    """Adapt only private, verified source copies; reject upstream script drift."""
+    target = output / (name + '-source')
+    shutil.copytree(verified, target)
+    filename = 'build-ios.sh' if name == 'sherpa' else 'build-xcframework.sh'
+    script = target / filename
+    content = script.read_text()
+    if name == 'sherpa':
+        if content.count('-DDEPLOYMENT_TARGET=13.0') != 3 or content.count('<string>13.0</string>') != 1:
+            raise RuntimeError('Review changed sherpa deployment settings')
+        content = content.replace('-DDEPLOYMENT_TARGET=13.0', '-DDEPLOYMENT_TARGET=' + IOS_DEPLOYMENT_TARGET)
+        content = content.replace('<string>13.0</string>', '<string>' + IOS_DEPLOYMENT_TARGET + '</string>')
+    else:
+        if content.count('IOS_MIN_OS_VERSION=16.4\n') != 1:
+            raise RuntimeError('Review changed llama deployment settings')
+        content = content.replace('IOS_MIN_OS_VERSION=16.4\n', 'IOS_MIN_OS_VERSION=' + IOS_DEPLOYMENT_TARGET + '\n')
+        # Never lower Mach-O metadata after linking; the compiler/linker must set it.
+        content, count = re.subn(r'                    xcrun vtool -set-build-version ios .*?\n                        -output .*?\n',
+                                 '                    : # minOS is set by the source build, not vtool\n', content)
+        if count != 1:
+            raise RuntimeError('Review changed llama binary version handling')
+        # The pinned BLAS backend unconditionally opts into the newer Accelerate
+        # ABI. Use legacy Accelerate entry points for the iOS 16.0 source build.
+        legacy_accelerate(target / 'ggml')
+    script.write_text(content)
+    return target
+
+
+def legacy_accelerate(ggml):
+    """Keep existing Accelerate optimizations using the iOS 16.0-compatible ABI."""
+    for backend in ('ggml-cpu', 'ggml-blas'):
+        cmake = ggml / 'src' / backend / 'CMakeLists.txt'
+        content = cmake.read_text()
+        content = re.sub(r'^\s*(?:add_compile_definitions\(|target_compile_definitions\([^\n)]+ PRIVATE )'
+                         r'ACCELERATE_(?:NEW_LAPACK|LAPACK_ILP64)\)\s*$', '', content, flags=re.MULTILINE)
+        if re.search(r'ACCELERATE_(NEW_LAPACK|LAPACK_ILP64)', content):
+            raise RuntimeError('Review changed Accelerate configuration: ' + str(cmake))
+        cmake.write_text(content)
 
 
 def run(*args, cwd=None, env=None):
@@ -175,9 +229,15 @@ def prepare_onnxruntime(sherpa):
         target.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(archive) as zipped:
             zipped.extractall(target)
+    # A checksum proves identity, not iOS compatibility. Inspect before sherpa
+    # can consume it; incompatible or unverifiable prebuilts block the build.
+    verify_ios_framework(target / 'onnxruntime.xcframework')
     link = target.parent / 'onnxruntime.xcframework'
-    if not link.exists():
-        link.symlink_to(target / 'onnxruntime.xcframework', target_is_directory=True)
+    if link.is_symlink():
+        link.unlink()
+    elif link.exists():
+        raise RuntimeError('Refusing unverified ONNXRuntime directory: ' + str(link))
+    link.symlink_to(target / 'onnxruntime.xcframework', target_is_directory=True)
 
 
 def stamp_omni_source(verified, output):
@@ -231,7 +291,7 @@ def framework(name, library, headers, output, platform_name):
         shutil.copy2(header, target / 'Headers' / header.name)
     (target / 'Modules').mkdir(exist_ok=True)
     (target / 'Modules/module.modulemap').write_text('framework module ' + name + ' { umbrella "../Headers" export * }\n')
-    (target / 'Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': 'com.voicestudio.native.' + name, 'CFBundleName': name, 'CFBundleExecutable': name, 'CFBundlePackageType': 'FMWK', 'CFBundleShortVersionString': '1.0', 'CFBundleVersion': '1', 'MinimumOSVersion': '17.0', 'CFBundleSupportedPlatforms': [platform_name]}))
+    (target / 'Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': 'com.voicestudio.native.' + name, 'CFBundleName': name, 'CFBundleExecutable': name, 'CFBundlePackageType': 'FMWK', 'CFBundleShortVersionString': '1.0', 'CFBundleVersion': '1', 'MinimumOSVersion': IOS_DEPLOYMENT_TARGET, 'CFBundleSupportedPlatforms': [platform_name]}))
     if name in {'OmniVoice', 'llama'}:
         install_framework_privacy(target)
     run('install_name_tool', '-id', '@rpath/' + name + '.framework/' + name, target / name)
@@ -292,8 +352,9 @@ def macos_runtimes():
 def ios():
     # Fail before downloading if the SDK is absent.
     run('xcrun', '--sdk', 'iphoneos', '--show-sdk-path')
+    run('xcrun', '--sdk', 'iphonesimulator', '--show-sdk-path')
     toolchain = subprocess.check_output(['xcodebuild', '-version'], text=True) + subprocess.check_output(['xcrun', '--sdk', 'iphoneos', '--show-sdk-version'], text=True)
-    pin_key = hashlib.sha256((HERE.parent / 'pins.json').read_bytes() + (HERE / 'build.py').read_bytes() + (HERE / 'PrivacyInfo.xcprivacy').read_bytes() + (HERE / 'patches/omnivoice-metal-transfers.patch').read_bytes() + (HERE / 'patches/omnivoice-scoped-backend.patch').read_bytes() + (ROOT / 'mobile/ios/VoiceStudio/Resources/NativeLicences/sources.json').read_bytes() + toolchain.encode()).hexdigest()
+    pin_key = hashlib.sha256((HERE.parent / 'pins.json').read_bytes() + (HERE / 'build.py').read_bytes() + (HERE / 'ios_compat.py').read_bytes() + (HERE / 'PrivacyInfo.xcprivacy').read_bytes() + (HERE / 'patches/omnivoice-metal-transfers.patch').read_bytes() + (HERE / 'patches/omnivoice-scoped-backend.patch').read_bytes() + (ROOT / 'mobile/ios/VoiceStudio/Resources/NativeLicences/sources.json').read_bytes() + toolchain.encode()).hexdigest()
     output = BUILD / 'ios' / pin_key
     stable = BUILD / 'xcframeworks'
     sherpa, _ = source(**{k: PINS['sherpa-onnx']['source'][k] for k in ('repo', 'commit')})
@@ -310,30 +371,25 @@ def ios():
         if output.exists():
             shutil.rmtree(output)
         output.mkdir(parents=True, exist_ok=True)
-        # Verify the dependency before invoking upstream, so its unverified wget path is skipped.
+        sherpa = ios_source(sherpa, output, 'sherpa')
+        # Verify minOS as well as identity before upstream's unchecked download path.
         prepare_onnxruntime(sherpa)
-        run('bash', 'build-ios.sh', cwd=sherpa)
+        run('bash', 'build-ios.sh', cwd=sherpa, env=ios_environment())
         omni = stamp_omni_source(omni, output)
+        legacy_accelerate(omni / 'ggml')
         shutil.copytree(sherpa / 'build-ios/sherpa-onnx.xcframework', output / 'sherpa-onnx.xcframework', dirs_exist_ok=True)
         shutil.copytree(sherpa / 'build-ios/ios-onnxruntime/onnxruntime.xcframework', output / 'onnxruntime.xcframework', dirs_exist_ok=True)
-        llama_zip = PINS['llama.cpp']['ios_xcframework']
-        archive = download(llama_zip['url'], BUILD / 'downloads' / ('llama-' + llama_zip['sha256'] + '.zip'), llama_zip['sha256'])
-        unpack = output / 'llama-unpacked'; unpack.mkdir(exist_ok=True)
-        with zipfile.ZipFile(archive) as zipped:
-            zipped.extractall(unpack)
-        xc = next(unpack.rglob('llama.xcframework'))
-        (xc / 'ios-arm64/llama.framework/llama').chmod(0o755)
-        # The pinned prebuilt contains device + macOS, but no simulator slice.
-        # Build only the missing simulator at the same source commit, then combine.
-        run('bash', 'build-xcframework.sh', 'ios-sim', cwd=llama)
-        simulator = next((llama / 'build-apple/llama.xcframework').glob('ios-*-simulator/llama.framework'))
-        run('xcodebuild', '-create-xcframework', '-framework', xc / 'ios-arm64/llama.framework', '-framework', simulator, '-output', output / 'llama.xcframework')
+        # The pinned upstream release script targets 16.4. Do not relabel or
+        # combine its device binary with 16.0 sources: rebuild both iOS slices.
+        llama = ios_source(llama, output, 'llama')
+        run('bash', 'build-xcframework.sh', 'ios-device', 'ios-sim', cwd=llama, env=ios_environment())
+        shutil.copytree(llama / 'build-apple/llama.xcframework', output / 'llama.xcframework')
         # Keep OmniVoice's distinct GGML ABI inside its own dynamic framework; export only ov_*.
         export_file = output / 'omnivoice.exports'; export_file.write_text('_ov_*\n')
         frameworks = []
         for sdk, arch, platform_name in [('iphoneos', 'arm64', 'iPhoneOS'), ('iphonesimulator', 'arm64;x86_64', 'iPhoneSimulator')]:
             build = output / ('omni-' + sdk)
-            run('cmake', '-S', omni, '-B', build, '-G', 'Xcode', '-DCMAKE_SYSTEM_NAME=iOS', '-DCMAKE_OSX_SYSROOT=' + sdk, '-DCMAKE_OSX_ARCHITECTURES=' + arch, '-DCMAKE_OSX_DEPLOYMENT_TARGET=17.0', '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', '-DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO', '-DCMAKE_CXX_VISIBILITY_PRESET=hidden', '-DCMAKE_C_VISIBILITY_PRESET=hidden', '-DCMAKE_VISIBILITY_INLINES_HIDDEN=ON', '-DOMNIVOICE_SHARED=ON', '-DBUILD_SHARED_LIBS=OFF', '-DGGML_BACKEND_DL=OFF', '-DGGML_NATIVE=OFF', '-DGGML_METAL=ON', '-DGGML_METAL_EMBED_LIBRARY=ON', '-DGGML_OPENMP=OFF', '-DGGML_BUILD_TESTS=OFF', '-DGGML_BUILD_EXAMPLES=OFF', '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-exported_symbols_list,' + str(export_file))
+            run('cmake', '-S', omni, '-B', build, '-G', 'Xcode', '-DCMAKE_SYSTEM_NAME=iOS', '-DCMAKE_OSX_SYSROOT=' + sdk, '-DCMAKE_OSX_ARCHITECTURES=' + arch, '-DCMAKE_OSX_DEPLOYMENT_TARGET=' + IOS_DEPLOYMENT_TARGET, '-DCMAKE_XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET=' + IOS_DEPLOYMENT_TARGET, '-DCMAKE_POLICY_VERSION_MINIMUM=3.5', '-DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO', '-DCMAKE_CXX_VISIBILITY_PRESET=hidden', '-DCMAKE_C_VISIBILITY_PRESET=hidden', '-DCMAKE_VISIBILITY_INLINES_HIDDEN=ON', '-DOMNIVOICE_SHARED=ON', '-DBUILD_SHARED_LIBS=OFF', '-DGGML_BACKEND_DL=OFF', '-DGGML_NATIVE=OFF', '-DGGML_METAL=ON', '-DGGML_METAL_EMBED_LIBRARY=ON', '-DGGML_OPENMP=OFF', '-DGGML_BUILD_TESTS=OFF', '-DGGML_BUILD_EXAMPLES=OFF', '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-exported_symbols_list,' + str(export_file))
             run('cmake', '--build', build, '--config', 'Release', '--target', 'omnivoice', '--parallel', '4')
             library = next(build.rglob('libomnivoice.dylib'))
             frameworks.append(framework('OmniVoice', library, [omni / 'src/omnivoice.h'], output / sdk, platform_name))
@@ -344,13 +400,19 @@ def ios():
                 raise RuntimeError('Missing framework slices: ' + name)
             for bundle in bundles:
                 install_framework_privacy(bundle)
+        compatibility = {name: verify_ios_framework(output / (name + '.xcframework'))
+                         for name in ('sherpa-onnx', 'onnxruntime', 'llama', 'OmniVoice')}
         notices(output)
-        receipt = {'toolchain': toolchain, 'pins_sha256': digest(HERE.parent / 'pins.json'), 'build_script_sha256': digest(HERE / 'build.py'), 'patches': {p.name: digest(p) for p in sorted((HERE / 'patches').glob('*.patch'))}, 'artifacts': {str(p.relative_to(output)): digest(p) for p in output.rglob('*') if p.is_file()}}
+        receipt = {'ios_deployment_target': IOS_DEPLOYMENT_TARGET, 'compatibility': compatibility, 'toolchain': toolchain, 'pins_sha256': digest(HERE.parent / 'pins.json'), 'build_script_sha256': digest(HERE / 'build.py'), 'patches': {p.name: digest(p) for p in sorted((HERE / 'patches').glob('*.patch'))}, 'artifacts': {str(p.relative_to(output)): digest(p) for p in output.rglob('*') if p.is_file()}}
         (output / 'complete.json').write_text(json.dumps(receipt, indent=2))
     receipt = json.loads((output / 'complete.json').read_text())
     for path, expected in receipt['artifacts'].items():
         if digest(output / path) != expected:
             raise RuntimeError('Cached build was changed: ' + path)
+    # Cache integrity alone cannot certify deployment compatibility. Recheck all
+    # four runtimes before exposing either fresh or cached artifacts to the app.
+    for name in ('sherpa-onnx', 'onnxruntime', 'llama', 'OmniVoice'):
+        verify_ios_framework(output / (name + '.xcframework'))
     if stable.is_symlink():
         stable.unlink()
     elif stable.exists():

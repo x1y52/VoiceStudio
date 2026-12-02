@@ -1,20 +1,26 @@
+import Combine
 import Foundation
-import Observation
 
 /// The single lifetime for data and work belonging to a paired computer.
 /// Views also use scopeID as their identity so selections, media, and capture
 /// are discarded even when switching directly between two connected hosts.
-@MainActor @Observable public final class HostState {
-    public private(set) var host: String?
-    public private(set) var scopeID = UUID()
-    public var profiles: [Profile] = []
-    public var inventory: EngineInventory?
-    public var history: [HistoryItem] = []
-    public var dubHistory: [DubHistoryItem] = []
-    public private(set) var generation: Generation?
+@MainActor public final class HostState: ObservableObject {
+    @Published public private(set) var host: String?
+    @Published public private(set) var scopeID = UUID()
+    @Published public var profiles: [Profile] = []
+    @Published public var inventory: EngineInventory?
+    @Published public var history: [HistoryItem] = []
+    @Published public var dubHistory: [DubHistoryItem] = []
+    @Published public private(set) var generation: Generation?
     public let dub: DubWorkflow
-    @ObservationIgnored private var tasks: [UUID: Task<Void, any Error>] = [:]
-    public init(dub: DubWorkflow) { self.dub = dub }
+    private var tasks: [UUID: Task<Void, any Error>] = [:]
+    private var dubObservation: AnyCancellable?
+    public init(dub: DubWorkflow) {
+        self.dub = dub
+        dubObservation = dub.objectWillChange.sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.objectWillChange.send() }
+        }
+    }
     public func transition(to host: String?) {
         guard self.host != host || host == nil else { return }
         for task in tasks.values { task.cancel() }

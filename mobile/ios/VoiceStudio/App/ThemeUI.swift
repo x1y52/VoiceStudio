@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import VoiceStudioKit
 
 private struct ThemeKey: EnvironmentKey { static let defaultValue = Theme() }
@@ -80,7 +81,7 @@ struct VSFieldStyle: TextFieldStyle {
 }
 struct Page<Content: View>: View {
     @Environment(\.vsTheme) private var theme
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     let content: Content
     let backgroundRole: String
     let fill: Bool
@@ -122,10 +123,10 @@ struct Card<Content: View>: View {
     }
 }
 struct RootView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.colorScheme) private var scheme
     @State private var recovery: String?
-    @State private var inbox = PhoneInbox.shared
+    @ObservedObject private var inbox = PhoneInbox.shared
     @State private var shortcut: String?
     var body: some View {
         let theme = Theme(palette: model.theme.palette(system: scheme == .dark ? .dark : .light), appearance: model.theme.appearance(system: scheme == .dark ? .dark : .light))
@@ -150,14 +151,14 @@ struct RootView: View {
                 if !model.consentAnswered { ConsentView() }
                 else { DiagnosticConsentView() }
             }
-                .presentationBackground(theme.color("surfaceOverlay"))
+                .studioPresentationBackground(theme.color("surfaceOverlay"))
                 .presentationDragIndicator(.visible)
         }
         .task { await model.phone.refresh(); inbox.collect() }
         .onOpenURL { url in do { try inbox.receive(url) } catch { model.error = error as? ClientError ?? ClientError("mobile.errors.file") } }
-        .onChange(of: inbox.route,initial: true) { _,value in if let value { shortcut = value; inbox.route = nil } }
+        .studioOnChange(of: inbox.route,initial: true) { value in if let value { shortcut = value; inbox.route = nil } }
         .sheet(item: Binding(get: { model.privacyChoicesAnswered ? inbox.incoming : nil },set: { inbox.incoming = $0 })) { incoming in
-            NavigationStack { IncomingView(incoming: incoming).toolbar { Button(model.t("common.close")) { inbox.incoming = nil } } }.environment(model).environment(\.vsTheme,theme)
+            NavigationStack { IncomingView(incoming: incoming).toolbar { Button(model.t("common.close")) { inbox.incoming = nil } } }.environmentObject(model).environment(\.vsTheme,theme)
         }
         .sheet(isPresented: Binding(get: { shortcut != nil && model.privacyChoicesAnswered },set: { if !$0 { shortcut = nil } })) {
             NavigationStack {
@@ -167,11 +168,11 @@ struct RootView: View {
                     else if shortcut == "dub" { DubView() }
                     else { SpeakView() }
                 }.toolbar { Button(model.t("common.close")) { shortcut = nil } }
-            }.environment(model).environment(\.vsTheme,theme)
+            }.environmentObject(model).environment(\.vsTheme,theme)
         }
         .onAppear { NativeTheme.apply(theme) }
-        .onChange(of: model.theme) { _, _ in NativeTheme.apply(theme) }
-        .onChange(of: scheme) { _, _ in NativeTheme.apply(theme) }
+        .onChange(of: model.theme) { _ in NativeTheme.apply(theme) }
+        .onChange(of: scheme) { _ in NativeTheme.apply(theme) }
         .environment(\.vsTheme, theme)
         .font(.body)
         .foregroundStyle(theme.color("text")).tint(theme.color("messageAction"))
@@ -181,7 +182,7 @@ struct RootView: View {
             NavigationStack {
                 Group { if recovery == "models" { ModelsView() } else { ConnectView() } }
                     .toolbar { Button(model.t("common.close")) { recovery = nil } }
-            }.environment(model).environment(\.vsTheme,theme)
+            }.environmentObject(model).environment(\.vsTheme,theme)
         }
         .safeAreaInset(edge: .top) {
             if let error = model.error ?? model.phone.error {
@@ -213,7 +214,7 @@ struct RootView: View {
                 }.padding(Theme.compactInset).background(theme.color("surfaceRaised"))
                     .environment(\.vsTheme,theme).studioButton(.tertiary)
                     .task(id: notice) {
-                        AccessibilityNotification.Announcement(model.t(notice)).post()
+                        UIAccessibility.post(notification: .announcement, argument: model.t(notice))
                         try? await Task.sleep(for: .seconds(5))
                         if model.notice == notice { model.notice = nil }
                     }
@@ -224,7 +225,7 @@ struct RootView: View {
 
 }
 struct ErrorNotice: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     let error: ClientError
     var titleKey: String?
     var body: some View {
@@ -236,7 +237,7 @@ struct ErrorNotice: View {
     }
 }
 struct ConsentView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     var body: some View {
         Page {

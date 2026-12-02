@@ -23,7 +23,7 @@ struct VoiceDesignView: View {
     var communityRecipe: GalleryEntry? = nil
     @State private var appliedCommunityRecipe = false
     @State private var sourceAttribution: [String:String]?
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @AppStorage("design.seed") private var seed = 42
     @State private var categories: [DesignCategory] = []
@@ -34,7 +34,7 @@ struct VoiceDesignView: View {
     @State private var savedVoice: PhoneVoice?
     @State private var recipeID = ""
     @State private var extraInstruction = ""
-    @State private var player = AudioPlayer()
+    @StateObject private var player = AudioPlayer()
     @State private var running = false
     @State private var progress = 0.0
     @State private var work: Task<Void,Never>?

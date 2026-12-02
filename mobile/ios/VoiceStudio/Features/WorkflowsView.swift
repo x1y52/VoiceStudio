@@ -4,7 +4,7 @@ import VoiceStudioKit
 
 struct WorkflowsView: View {
     var initialWorkflow: PhoneWorkflow? = nil
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @State private var workflow = PhoneWorkflow(name: "")
     @State private var library: [PhoneWorkflow] = []
     @State private var deleting: PhoneWorkflow?
@@ -30,7 +30,7 @@ struct WorkflowsView: View {
     @State private var progress = 0.0
     @State private var shared: SharedFile?
     @State private var reporting: ContentReportSubject?
-    @State private var player = AudioPlayer()
+    @StateObject private var player = AudioPlayer()
     private var tts: PhoneModel? { model.phone.selectedModel("production-tts",.tts) }
     private var clone: PhoneModel? { model.phone.selectedModel("production-clone",.clone) }
     private var recognizer: PhoneModel? { model.phone.selectedModel("workflow-asr",.asr) }

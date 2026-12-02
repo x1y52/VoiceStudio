@@ -2,7 +2,7 @@ import SwiftUI
 import VoiceStudioKit
 
 struct ConnectView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @State private var url = ""
     @State private var pin = ""
     @State private var apiKey = ""

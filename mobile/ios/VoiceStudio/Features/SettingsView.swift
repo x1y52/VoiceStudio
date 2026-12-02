@@ -2,10 +2,9 @@ import SwiftUI
 import VoiceStudioKit
 
 struct SettingsView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     var body: some View {
-        @Bindable var model = model
         Form {
             Section {
                 NavigationLink { ConnectView() } label: {
@@ -69,7 +68,7 @@ struct SettingsView: View {
     }
 }
 struct LicensesView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     var body: some View {
         Page {
             Text(model.t("mobile.ios.licenses_app"))

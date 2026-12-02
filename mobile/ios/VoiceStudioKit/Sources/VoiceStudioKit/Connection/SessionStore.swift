@@ -1,5 +1,5 @@
+import Combine
 import Foundation
-import Observation
 import Security
 
 public protocol CredentialVault: Sendable {
@@ -56,17 +56,17 @@ public struct SavedHost: Codable, Identifiable, Sendable, Equatable {
     }
 }
 
-@MainActor @Observable public final class ConnectionStore {
-    public private(set) var hosts: [SavedHost]
-    public private(set) var active: SavedHost?
-    public private(set) var client: APIClient?
-    public private(set) var connecting = false
-    @ObservationIgnored public var onHostChange: (@MainActor (String?) -> Void)?
-    public private(set) var error: ClientError?
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let vault: any CredentialVault
-    @ObservationIgnored private let transport: any HTTPTransport
-    @ObservationIgnored private var attempt = UUID()
+@MainActor public final class ConnectionStore: ObservableObject {
+    @Published public private(set) var hosts: [SavedHost]
+    @Published public private(set) var active: SavedHost?
+    @Published public private(set) var client: APIClient?
+    @Published public private(set) var connecting = false
+    public var onHostChange: (@MainActor (String?) -> Void)?
+    @Published public private(set) var error: ClientError?
+    private let defaults: UserDefaults
+    private let vault: any CredentialVault
+    private let transport: any HTTPTransport
+    private var attempt = UUID()
     public init(defaults: UserDefaults = .standard, vault: any CredentialVault = KeychainVault(), transport: any HTTPTransport = URLSessionTransport()) {
         self.defaults = defaults; self.vault = vault; self.transport = transport
         hosts = defaults.data(forKey: "hosts").flatMap { try? JSONDecoder().decode([SavedHost].self, from: $0) } ?? []

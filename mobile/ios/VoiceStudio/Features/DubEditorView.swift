@@ -8,7 +8,7 @@ private struct DubEditorSnapshot {
 }
 struct DubEditorView: View {
     let record: PhoneDubRecord
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var segments: [PhoneDubSegment] = []
     @State private var target = ""
@@ -21,7 +21,7 @@ struct DubEditorView: View {
     @State private var importing = false
     @State private var pendingImport: DubEditorSnapshot?
     @State private var exported: SharedFile?
-    @State private var player = AudioPlayer()
+    @StateObject private var player = AudioPlayer()
     @State private var previewLabel = ""
     @State private var previewSegmentID: String?
     @State private var previewing = false
@@ -53,7 +53,7 @@ struct DubEditorView: View {
         }
         .onAppear { if segments.isEmpty { segments = record.checkpoint.segments; target = record.request.targets.first?.code ?? "" } }
         .onDisappear { player.clear() }
-        .onChange(of: target) { _,_ in player.clear(); mutationKey = nil }
+        .onChange(of: target) { _ in player.clear(); mutationKey = nil }
         .fileImporter(isPresented: $importing,allowedContentTypes: [.plainText,.data]) { result in
             switch result { case .success(let url): importSubtitles(url); case .failure: model.error = ClientError("mobile.editing.subtitle_invalid") }
         }

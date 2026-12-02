@@ -4,7 +4,7 @@ import VoiceStudioKit
 struct ComputerDubAdvancedView: View {
     let jobID: String
     let title: String
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var tracks: [String:ComputerDubTrack] = [:]
     @State private var options = ComputerDubExport()
@@ -62,7 +62,7 @@ struct ComputerDubAdvancedView: View {
                 let codes = tracks.keys.sorted(); options.language = codes.first ?? ""; options.tracks = codes
             } catch { model.error = (error as? ClientError) ?? ClientError("mobile.errors.dub_failed") }
         }
-        .onChange(of: model.connection.active?.id) { _,_ in work?.cancel(); dismiss() }
+        .onChange(of: model.connection.active?.id) { _ in work?.cancel(); dismiss() }
         .onDisappear { leaving = true; if let work { work.cancel() } else { try? FileManager.default.removeItem(at: workspace) } }
         .sheet(item: $shared) { ShareSheet(items: [$0.url]) }
         .alert(model.t("mobile.dub.translation_online_title"),isPresented: Binding(get: { pendingTranslation != nil },set: { if !$0 { pendingTranslation = nil } })) {

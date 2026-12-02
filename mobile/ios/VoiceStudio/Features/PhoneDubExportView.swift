@@ -4,7 +4,7 @@ import VoiceStudioKit
 struct PhoneDubExportView: View {
     let record: PhoneDubRecord
     var initialTarget = ""
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @State private var target = ""
     @State private var kind = "ass"
     @State private var style = PhoneDubSubtitleStyle()

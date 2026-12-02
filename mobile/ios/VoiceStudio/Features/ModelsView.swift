@@ -2,15 +2,15 @@ import SwiftUI
 import VoiceStudioKit
 
 struct ModelsView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @State private var reviewing: PhoneModel?
     var body: some View {
-        @Bindable var phone = model.phone
+        let phone = model.phone
         Form {
             Section {
                 Label(model.t("mobile.local.storage_used", ["size": ByteCountFormatter.string(fromByteCount: phone.used, countStyle: .file)]), systemImage: "internaldrive")
-                Toggle(model.t("mobile.simple.mobile_data"), isOn: $phone.allowMobileData)
+                Toggle(model.t("mobile.simple.mobile_data"), isOn: Binding(get: { phone.allowMobileData }, set: { phone.allowMobileData = $0 }))
             }.listRowBackground(theme.color("surface"))
             if phone.error != nil {
                 Text(model.t("mobile.simple.models_error")).foregroundStyle(theme.color("error"))
@@ -58,7 +58,7 @@ struct ModelsView: View {
 }
 
 struct ModelLicenceSheet: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @Environment(\.dismiss) private var dismiss
     let item: PhoneModel
@@ -156,7 +156,7 @@ struct ModelLicenceSheet: View {
 
 /// Reused by Models and every compact feature prompt; starting a batch never bypasses terms.
 struct ModelDownloadButton: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     let items: [PhoneModel]
     var titleKey = "mobile.simple.get"
     var prominent = false
@@ -200,7 +200,7 @@ struct ModelDownloadButton: View {
 }
 
 struct RunOnPicker: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Binding var preference: TaskLocation?
     let task: String
     let installed: Bool
@@ -219,7 +219,7 @@ struct RunOnPicker: View {
     }
 }
 struct LocalDownloadPrompt: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     let items: [PhoneModel]
     let feature: String
@@ -287,7 +287,7 @@ struct LocalDownloadPrompt: View {
 }
 
 struct ModelDownloadStatus: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     let details: ModelDownloadProgress
     private var state: String {
         switch details.stage {

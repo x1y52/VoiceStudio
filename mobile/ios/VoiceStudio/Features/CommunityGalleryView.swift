@@ -2,7 +2,7 @@ import SwiftUI
 import VoiceStudioKit
 
 struct CommunityGalleryView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     let query: String
     @State private var catalogue: CommunityCatalogue?
@@ -12,7 +12,7 @@ struct CommunityGalleryView: View {
     @State private var loading = false
     @State private var failed = false
     @State private var active: String?
-    @State private var player = AudioPlayer()
+    @StateObject private var player = AudioPlayer()
     @State private var playingID: String?
     @State private var target: GalleryEntry?
     @State private var imported: PhoneVoice?

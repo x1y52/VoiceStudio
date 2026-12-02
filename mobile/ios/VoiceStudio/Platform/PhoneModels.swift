@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 import Network
 import VoiceStudioKit
 
@@ -23,50 +23,50 @@ final class WifiState: @unchecked Sendable {
     var waitingStage: String { lock.withLock { metered ? "waiting_metered" : "waiting" } }
     deinit { monitor.cancel() }
 }
-@MainActor @Observable final class PhoneModels {
-    private(set) var models: [PhoneModel] = []
-    private(set) var installed = Set<String>()
-    private(set) var accepted = Set<String>()
-    private(set) var progress: [String: Double] = [:]
-    private(set) var downloadDetails: [String: ModelDownloadProgress] = [:]
-    private(set) var paused = Set<String>()
-    private(set) var downloadFailures: [String:ClientError] = [:]
-    private(set) var used: Int64 = 0
-    private(set) var modelBytes: [String: Int64] = [:]
-    var error: ClientError?
-    var allowMobileData: Bool { didSet { UserDefaults.standard.set(allowMobileData, forKey: "models.mobile-data"); if oldValue != allowMobileData { applyMobileData(allowMobileData) } } }
-    @ObservationIgnored var diagnosticObservation: (@MainActor () -> (enabled: Bool, revision: Int64, thresholdMs: Int64))?
-    @ObservationIgnored var onDiagnosticStall: (@MainActor (CompanionDiagnosticObservation) -> Void)?
-    @ObservationIgnored private var diagnosticForeground = true
-    @ObservationIgnored private var diagnosticActivityRevision: Int64 = 0
+@MainActor final class PhoneModels: ObservableObject {
+    @Published private(set) var models: [PhoneModel] = []
+    @Published private(set) var installed = Set<String>()
+    @Published private(set) var accepted = Set<String>()
+    @Published private(set) var progress: [String: Double] = [:]
+    @Published private(set) var downloadDetails: [String: ModelDownloadProgress] = [:]
+    @Published private(set) var paused = Set<String>()
+    @Published private(set) var downloadFailures: [String:ClientError] = [:]
+    @Published private(set) var used: Int64 = 0
+    @Published private(set) var modelBytes: [String: Int64] = [:]
+    @Published var error: ClientError?
+    @Published var allowMobileData: Bool { didSet { UserDefaults.standard.set(allowMobileData, forKey: "models.mobile-data"); if oldValue != allowMobileData { applyMobileData(allowMobileData) } } }
+    var diagnosticObservation: (@MainActor () -> (enabled: Bool, revision: Int64, thresholdMs: Int64))?
+    var onDiagnosticStall: (@MainActor (CompanionDiagnosticObservation) -> Void)?
+    private var diagnosticForeground = true
+    private var diagnosticActivityRevision: Int64 = 0
     func diagnosticsActivityChanged(active: Bool) { diagnosticForeground = active; diagnosticActivityRevision += 1 }
-    @ObservationIgnored var diagnosticFailureObservation: (@MainActor () -> CompanionDiagnosticObservation?)?
-    @ObservationIgnored var onFailure: (@MainActor (String, any Error, CompanionDiagnosticObservation?) -> Void)?
-    @ObservationIgnored private var downloads: [String: Task<Void, Never>] = [:]
-    @ObservationIgnored private var downloadTokens: [String: UUID] = [:]
+    var diagnosticFailureObservation: (@MainActor () -> CompanionDiagnosticObservation?)?
+    var onFailure: (@MainActor (String, any Error, CompanionDiagnosticObservation?) -> Void)?
+    private var downloads: [String: Task<Void, Never>] = [:]
+    private var downloadTokens: [String: UUID] = [:]
     /// Bumped only when a replacement transfer takes over a model. A task clears its own
     /// entries on exit (also after pause) but never a replacement's.
-    @ObservationIgnored private var downloadGenerations: [String: Int] = [:]
-    @ObservationIgnored private let suppliedDownloadTransport: (any HTTPTransport)?
-    @ObservationIgnored private let downloadMonitorSample: (@MainActor () -> (nowMs: Int64, connected: Bool, wifi: Bool))?
-    @ObservationIgnored private let downloadMonitorSleep: (@MainActor () async throws -> Void)?
-    @ObservationIgnored private let wifi = WifiState()
-    private(set) var store: ModelStore?
-    private(set) var dubs: [PhoneDubRecord] = []
-    private(set) var dubStore: PhoneDubStore?
-    @ObservationIgnored private var pendingDubs: [UUID] = []
-    private(set) var activeDub: UUID?
-    private(set) var dubProgress: PhoneDubProgress?
-    @ObservationIgnored var onDubFinished: (@MainActor @Sendable (PhoneDubRequest) async -> Void)?
-    @ObservationIgnored private var dubTask: Task<Void,Never>?
-    private(set) var voices: [PhoneVoice] = []
-    private(set) var recent: [PhoneGeneration] = []
-    private(set) var voiceStore: PhoneVoiceStore?
-    private(set) var generationStore: PhoneGenerationStore?
-    private(set) var productionStore: ProductionStore?
-    private(set) var workflowStore: PhoneWorkflowStore?
-    private(set) var transcriptStore: PhoneTranscriptStore?
-    private(set) var engine: (any LocalEngine)?
+    private var downloadGenerations: [String: Int] = [:]
+    private let suppliedDownloadTransport: (any HTTPTransport)?
+    private let downloadMonitorSample: (@MainActor () -> (nowMs: Int64, connected: Bool, wifi: Bool))?
+    private let downloadMonitorSleep: (@MainActor () async throws -> Void)?
+    private let wifi = WifiState()
+    @Published private(set) var store: ModelStore?
+    @Published private(set) var dubs: [PhoneDubRecord] = []
+    @Published private(set) var dubStore: PhoneDubStore?
+    private var pendingDubs: [UUID] = []
+    @Published private(set) var activeDub: UUID?
+    @Published private(set) var dubProgress: PhoneDubProgress?
+    var onDubFinished: (@MainActor @Sendable (PhoneDubRequest) async -> Void)?
+    private var dubTask: Task<Void,Never>?
+    @Published private(set) var voices: [PhoneVoice] = []
+    @Published private(set) var recent: [PhoneGeneration] = []
+    @Published private(set) var voiceStore: PhoneVoiceStore?
+    @Published private(set) var generationStore: PhoneGenerationStore?
+    @Published private(set) var productionStore: ProductionStore?
+    @Published private(set) var workflowStore: PhoneWorkflowStore?
+    @Published private(set) var transcriptStore: PhoneTranscriptStore?
+    @Published private(set) var engine: (any LocalEngine)?
     private struct DownloadIntent: Codable {
         let id: String
         let pin: String

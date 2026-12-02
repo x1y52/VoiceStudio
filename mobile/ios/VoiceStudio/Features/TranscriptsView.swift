@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import VoiceStudioKit
 
 struct TranscriptsView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @State private var records: [PhoneTranscript] = []
     @State private var query = ""
     @State private var importing = false
@@ -107,7 +107,7 @@ struct TranscriptsView: View {
 private struct TranscriptEditor: View {
     let record: PhoneTranscript
     let changed: @MainActor () async -> Void
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     var body: some View {

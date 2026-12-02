@@ -2,7 +2,7 @@ import SwiftUI
 import VoiceStudioKit
 
 struct CallsView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.scenePhase) private var phase
     @State private var voices: [CallVoice] = []
     @State private var readiness: [CallReadiness] = []
@@ -56,7 +56,7 @@ struct CallsView: View {
         }
         .navigationTitle(model.t("calls.title")).navigationBarTitleDisplayMode(.inline)
         .task(id: model.hostState.scopeID) { clearHost(); await load() }
-        .onChange(of: phase) { _,value in if value == .active { beginPolling() } else { polling?.cancel() } }
+        .onChange(of: phase) { value in if value == .active { beginPolling() } else { polling?.cancel() } }
         .onDisappear { polling?.cancel() }
         .confirmationDialog(model.t("calls.confirm_title",["number":number]),isPresented: $confirm,titleVisibility: .visible) {
             Button(model.t("calls.confirm_call")) { place() }

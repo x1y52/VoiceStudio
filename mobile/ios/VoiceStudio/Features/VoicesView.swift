@@ -15,11 +15,11 @@ private struct VoiceEntry: Identifiable {
     }
 }
 struct VoicesView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @State private var query = ""
     @State private var creating = false
-    @State private var player = AudioPlayer()
+    @StateObject private var player = AudioPlayer()
     @State private var renamed: VoiceEntry?
     @State private var deleting: VoiceEntry?
     @State private var name = ""
@@ -31,7 +31,7 @@ struct VoicesView: View {
         Page(fill: entries.isEmpty && !model.loading) {
             if entries.isEmpty && !model.loading {
                 Spacer(minLength: 0)
-                ContentUnavailableView {
+                StudioUnavailableView {
                     Label(model.t("mobile.simple.empty_voices"), systemImage: "person.wave.2")
                 } description: {
                     Text(model.t("clone.reference_hint"))
@@ -86,7 +86,7 @@ struct VoicesView: View {
         .task { await model.phone.refresh() }
         .refreshable { await model.phone.refresh(); if model.connection.client != nil { await model.perform { model.profiles = try await model.api().profiles() } } }
         .contentReportSheet($reporting)
-        .fullScreenCover(isPresented: $creating) { NavigationStack { CloneView() }.environment(model) }
+        .fullScreenCover(isPresented: $creating) { NavigationStack { CloneView() }.environmentObject(model) }
         .sheet(item: $renamed) { entry in
             NavigationStack {
                 Page(backgroundRole: "surfaceOverlay") {
@@ -114,7 +114,7 @@ struct VoicesView: View {
     }
 }
 struct CloneView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
@@ -123,7 +123,7 @@ struct CloneView: View {
     @State private var consent = false
     @State private var importing = false
     @State private var audio: SelectedMedia?
-    @State private var recorder = Recorder()
+    @StateObject private var recorder = Recorder()
     @State private var work: Task<Void,Never>?
     @State private var recordingTask: Task<Void,Never>?
     @State private var running = false
@@ -191,9 +191,9 @@ struct CloneView: View {
             switch result { case .success(let url): audio = SelectedMedia(url: url); case .failure: model.error = ClientError("mobile.errors.file") }
         }
         .task { preference = model.phone.preference("clone") }
-        .onChange(of: recorder.seconds) { _, seconds in if seconds >= 29 && recorder.recording { recorder.stop(); audio = recorder.file.map { SelectedMedia(url: $0) } } }
-        .onChange(of: consent) { _, allowed in if !allowed { work?.cancel() } }
-        .onChange(of: phase) { _, value in if value != .active { work?.cancel(); if value == .background { recordingTask?.cancel() }; if recorder.recording { recorder.stop(); audio = nil } } }
+        .onChange(of: recorder.seconds) { seconds in if seconds >= 29 && recorder.recording { recorder.stop(); audio = recorder.file.map { SelectedMedia(url: $0) } } }
+        .onChange(of: consent) { allowed in if !allowed { work?.cancel() } }
+        .onChange(of: phase) { value in if value != .active { work?.cancel(); if value == .background { recordingTask?.cancel() }; if recorder.recording { recorder.stop(); audio = nil } } }
         .onDisappear { work?.cancel(); recordingTask?.cancel(); recorder.stop(); if let file = recorder.file { try? FileManager.default.removeItem(at: file) } }
     }
     private func create() {

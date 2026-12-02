@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 @preconcurrency import AVFoundation
-import Observation
+import Combine
 import VoiceStudioKit
 import UniformTypeIdentifiers
 
@@ -10,17 +10,17 @@ import UniformTypeIdentifiers
     try AVAudioSession.sharedInstance().setActive(true)
 }
 
-@MainActor @Observable final class AudioPlayer {
+@MainActor final class AudioPlayer: ObservableObject {
     private var player: AVPlayer?
     private var ticker: Task<Void, Never>?
     private var loader: HostMediaLoader?
     private var revision = UUID()
-    var file: URL?
-    var duration: Double = 0
-    var position: Double = 0
-    var playing = false
-    var error: ClientError?
-    var waveform: [Float] = []
+    @Published var file: URL?
+    @Published var duration: Double = 0
+    @Published var position: Double = 0
+    @Published var playing = false
+    @Published var error: ClientError?
+    @Published var waveform: [Float] = []
     func load(_ data: Data, extension ext: String) async throws {
         clear()
         let revision = self.revision
@@ -129,9 +129,9 @@ import UniformTypeIdentifiers
 }
 
 struct AudioPlayerView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
-    @Bindable var player: AudioPlayer
+    @ObservedObject var player: AudioPlayer
     var body: some View {
         Card {
             Canvas { context, size in
@@ -165,21 +165,21 @@ struct AudioPlayerView: View {
             }.font(.caption)
                 .monospacedDigit().foregroundStyle(theme.color("textMuted"))
         }
-        .onChange(of: player.error) { _, error in if let error { model.error = error; player.error = nil } }
+        .onChange(of: player.error) { error in if let error { model.error = error; player.error = nil } }
     }
 }
 
-@MainActor @Observable final class Recorder {
+@MainActor final class Recorder: ObservableObject {
     private var recorder: AVAudioRecorder?
     private var starting = false
-    var recording = false
-    var file: URL?
-    var seconds = 0
+    @Published var recording = false
+    @Published var file: URL?
+    @Published var seconds = 0
     private var timer: Task<Void, Never>?
     func start() async throws {
         guard !recording, !starting else { return }
         starting = true; defer { starting = false }
-        guard await AVAudioApplication.requestRecordPermission() else { throw ClientError("mobile.permissions.denied") }
+        guard await StudioMicrophonePermission.request() else { throw ClientError("mobile.permissions.denied") }
         try Task.checkCancellation()
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker]); try session.setActive(true)

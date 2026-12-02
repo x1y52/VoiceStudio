@@ -2,13 +2,13 @@ import SwiftUI
 import VoiceStudioKit
 
 struct GalleryView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @State private var location = "community"
     @State private var query = ""
     @State private var items: [CommunityItem] = []
     @State private var total = 0
-    @State private var player = AudioPlayer()
+    @StateObject private var player = AudioPlayer()
     @State private var chosen: CommunityVoice?
     @State private var loading = false
     @State private var imported: [String:String] = [:]
@@ -79,7 +79,7 @@ struct GalleryView: View {
         .task { await model.phone.refresh() }
         .task(id: location) { if location == "computer", items.isEmpty, model.connection.client != nil { await load() } }
         .refreshable { if location == "computer" { items = []; await load() } else { await model.phone.refresh() } }
-        .onChange(of: model.hostState.scopeID) { _,_ in copyTask?.cancel(); items = []; total = 0; chosen = nil; imported = [:]; copyTarget = nil; copied = nil; player.clear() }
+        .onChange(of: model.hostState.scopeID) { _ in copyTask?.cancel(); items = []; total = 0; chosen = nil; imported = [:]; copyTarget = nil; copied = nil; player.clear() }
         .onDisappear { copyTask?.cancel(); player.clear() }
         .confirmationDialog(model.t("mobile.galleryCopy.action"),isPresented: Binding(get: { copyTarget != nil },set: { if !$0 { copyTarget = nil } }),titleVisibility: .visible) {
             if let item = copyTarget {

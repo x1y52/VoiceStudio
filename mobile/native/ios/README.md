@@ -13,7 +13,19 @@ mobile/native/ios/build.sh ios
 
 - `macos-sherpa` downloads the arm64 or x86_64 shared archive matching the host process architecture, verifies the SHA-256 in `pins.json`, verifies the pinned sherpa source tree and prepares its C header. It prints `SHERPA_ONNX_LIBRARY`.
 - `macos-runtimes` also builds the pinned OmniVoice and llama shared libraries for CPU tests, fetches OmniVoice's exact ggml gitlink, and prepares all C headers. It prints each library path. No model is downloaded.
-- `ios` checks for an iOS SDK before fetching anything. It invokes sherpa's pinned `build-ios.sh`, verifies and uses llama's pinned prebuilt device framework, builds llama's missing simulator slice with its pinned `build-xcframework.sh ios-sim`, and builds OmniVoice for device arm64 and simulator arm64/x86_64 using CMake/Xcode. It exposes all four frameworks under `build/xcframeworks/` for XcodeGen: sherpa, ONNXRuntime, llama, and OmniVoice.
+- `ios` checks for both device and simulator SDKs before fetching anything. The deployment target is **iOS 16.0**, including framework metadata, source compiler/linker settings and the subprocess environment. It builds sherpa, llama and OmniVoice from their pinned sources for device arm64 and simulator arm64/x86_64. It exposes all four frameworks under `build/xcframeworks/` for XcodeGen: sherpa, ONNXRuntime, llama, and OmniVoice.
+
+The pinned llama build script defaults to iOS 16.4, so its release prebuilt is no longer consumed on iOS. Both device and simulator are rebuilt from the same pinned source in a private build copy with a 16.0 compiler/linker target. Both llama and OmniVoice's ggml CPU/BLAS source adaptations select legacy Accelerate entry points instead of opting into the newer LAPACK ABI; Metal and Accelerate optimizations remain enabled. The llama adaptation also removes iOS `vtool` version rewriting. Sherpa's three source build targets and generated framework declaration are set to 16.0 in a private copy. Unknown upstream script/configuration changes fail closed for review; verified source caches and the shared pins are not rewritten.
+
+`ios_compat.py` inspects the actual Mach-O load commands, every static archive object, and every universal-binary slice. ONNXRuntime is checked immediately after extraction and before sherpa can use it. All four completed XCFrameworks are checked again before publication, including on cache reuse. Checks require device arm64 plus simulator arm64/x86_64, matching iOS platforms/architectures, and both declared and binary minimum OS versions no higher than 16.0. Missing deployment metadata, unsupported objects (including bitcode), newer minOS or incomplete slices stop the build. **If ONNXRuntime's pinned prebuilt fails this gate, an audited source build at its exact version is required; there is no unchecked fallback or binary/plist retargeting.** A release checksum alone does not establish compatibility.
+
+Offline regression checks (Python standard library only; no Xcode, network or model downloads):
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s mobile/native/ios -p 'test_ios_compat.py' -v
+```
+
+These tests cover source deployment arguments, private source adaptation, API-ABI configuration, archive/fat Mach-O minOS checks, simulator/device separation and rejection of plist-only retargeting. Passing them is not an iOS build, link, Metal inference or iOS 16 device-runtime validation.
 
 The llama framework and OmniVoice framework are dynamic and must be embedded/signed. Sherpa and ONNXRuntime are static. OmniVoice includes its own static ggml with only `ov_*` symbols exported, keeping its ggml ABI separate from llama's. Metal is enabled for iOS and its shader source is embedded. The macOS test builds use CPU and do not require a Metal compiler. Archive-built OmniVoice is stamped with its actual pinned commit, rather than the enclosing VoiceStudio checkout's commit.
 

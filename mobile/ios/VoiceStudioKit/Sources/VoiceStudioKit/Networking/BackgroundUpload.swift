@@ -1,5 +1,5 @@
+import Combine
 import Foundation
-import Observation
 
 private final class UploadBuffer: @unchecked Sendable {
     private let lock = NSLock()
@@ -40,19 +40,19 @@ private final class UploadDiagnosticObserver: @unchecked Sendable {
     }
 }
 
-@MainActor @Observable public final class BackgroundUpload: NSObject, URLSessionDataDelegate, URLSessionTaskDelegate {
+@MainActor public final class BackgroundUpload: NSObject, URLSessionDataDelegate, URLSessionTaskDelegate, ObservableObject {
     public static let shared = BackgroundUpload()
-    public private(set) var fraction: Double = 0
-    public private(set) var pending: PendingUpload?
-    public private(set) var receipt: UploadReceipt?
+    @Published public private(set) var fraction: Double = 0
+    @Published public private(set) var pending: PendingUpload?
+    @Published public private(set) var receipt: UploadReceipt?
     public var eventsCompletion: (() -> Void)?
     public var onReceipt: (() -> Void)?
-    @ObservationIgnored private nonisolated let buffer = UploadBuffer()
-    @ObservationIgnored private nonisolated let diagnosticObserver=UploadDiagnosticObserver()
-    @ObservationIgnored private nonisolated let persistence: DubUploadLedger
-    @ObservationIgnored private let stagingDirectory: URL?
-    @ObservationIgnored private var session: URLSession!
-    @ObservationIgnored private var foregroundSession: URLSession!
+    private nonisolated let buffer = UploadBuffer()
+    private nonisolated let diagnosticObserver=UploadDiagnosticObserver()
+    private nonisolated let persistence: DubUploadLedger
+    private let stagingDirectory: URL?
+    private var session: URLSession!
+    private var foregroundSession: URLSession!
     private override convenience init() {
         let config = URLSessionConfiguration.background(withIdentifier: "com.voicestudio.mobile.upload")
         config.isDiscretionary = false; config.sessionSendsLaunchEvents = true

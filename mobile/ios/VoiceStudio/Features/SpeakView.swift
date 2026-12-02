@@ -2,7 +2,7 @@ import SwiftUI
 import VoiceStudioKit
 
 struct VoicePicker: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Binding var selection: String
     var dubbing = false
     var compact = false
@@ -20,7 +20,7 @@ struct SpeakView: View {
     var initialPhonePreset: Int? = nil
     var initialPhoneModelID: String? = nil
     var initialComputerVoiceID: String? = nil
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @State private var preference: TaskLocation?
     @State private var phoneModelID = ""
@@ -40,7 +40,7 @@ struct SpeakView: View {
     private var route: TaskRoute { LocalRouting.route(preference: preference, installed: localReady, paired: model.connection.client != nil) }
     @State private var text = ""
     @State private var selection = SpeechSelection()
-    @State private var player = AudioPlayer()
+    @StateObject private var player = AudioPlayer()
     @State private var generating = false
     @State private var deleting: HistoryItem?
     @State private var hostScope: UUID?
@@ -78,8 +78,8 @@ struct SpeakView: View {
                 } else { generationControls }
             }.padding(.horizontal, Theme.compactInset).padding(.vertical, VSTokens.spacingGap / 2)
         }
-        .onChange(of: model.inventory?.tts.active, initial: true) { _, _ in selection.reconcile(inventory: model.inventory, profiles: model.profiles) }
-        .onChange(of: model.profiles.map(\.id)) { _, _ in selection.reconcile(inventory: model.inventory, profiles: model.profiles) }
+        .studioOnChange(of: model.inventory?.tts.active, initial: true) { _ in selection.reconcile(inventory: model.inventory, profiles: model.profiles) }
+        .onChange(of: model.profiles.map(\.id)) { _ in selection.reconcile(inventory: model.inventory, profiles: model.profiles) }
         .refreshable { if model.connection.client != nil { await model.perform { try await model.refresh() } }; await model.phone.refresh(); selection.reconcile(inventory: model.inventory, profiles: model.profiles) }
         .contentReportSheet($reporting)
         .sheet(item: $shared) { ShareSheet(items: [$0.url]) }
@@ -90,12 +90,12 @@ struct SpeakView: View {
         }
         .onAppear { if let initialText,text.isEmpty { text = initialText }; hostScope = model.hostState.scopeID; preference = initialPhoneVoiceID == nil && initialPhonePreset == nil ? model.phone.preference("speak") : .phone; if let id = initialPhoneVoiceID { speakerID = "phone:" + id }; if let preset = initialPhonePreset { speakerID = String(preset); if let id = initialPhoneModelID { phoneModelID = id; model.phone.chooseModel("speak-tts",id) } }; if let id = initialComputerVoiceID { preference = .computer; selection.chooseProfile(id, profiles: model.profiles, inventory: model.inventory, catalog: model.languages) } }
         .task { await model.phone.refresh(); reconcilePhone() }
-        .onChange(of: speakerID) { _, _ in
+        .onChange(of: speakerID) { _ in
             if phoneVoice != nil, phoneModel?.supportsCloning != true { phoneModelID = model.phone.selectedModel("speak-clone",.clone)?.id ?? "" }
             reconcilePhone()
         }
-        .onChange(of: phoneModel?.id) { _, _ in reconcilePhone() }
-        .onChange(of: model.phone.voices) { _, _ in if speakerID.hasPrefix("phone:") && phoneVoice == nil { speakerID = "0" } }
+        .onChange(of: phoneModel?.id) { _ in reconcilePhone() }
+        .onChange(of: model.phone.voices) { _ in if speakerID.hasPrefix("phone:") && phoneVoice == nil { speakerID = "0" } }
         .onDisappear { exportTask?.cancel(); generation?.cancel(); if hostScope != model.hostState.scopeID { player.clear() } else { player.pause() } }
     }
     private var speechEditor: some View {

@@ -14,9 +14,19 @@ private struct Provider: TimelineProvider {
             HStack {
                 Link(destination: URL(string: "voicestudio://workspace/speak")!) { Label("mobile.integration.shortcut_speak",systemImage: "waveform") }.frame(maxWidth: .infinity)
                 Link(destination: URL(string: "voicestudio://workspace/dictate")!) { Label("mobile.integration.shortcut_dictate",systemImage: "mic") }.frame(maxWidth: .infinity)
-            }.font(.headline).containerBackground(.background,for: .widget)
+            }.font(.headline).modifier(WorkspaceWidgetBackground())
         }.configurationDisplayName("VoiceStudio")
             .description("mobile.integration.widget_description")
             .supportedFamilies([.systemMedium])
+    }
+}
+
+private struct WorkspaceWidgetBackground: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+            content.containerBackground(.background, for: .widget)
+        } else {
+            content.padding().background(Color(uiColor: .systemBackground))
+        }
     }
 }

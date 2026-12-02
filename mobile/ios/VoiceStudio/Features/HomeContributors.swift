@@ -38,7 +38,7 @@ private struct SelectedMaintainer: Identifiable {
 }
 
 struct ContributorCluster: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
@@ -114,7 +114,7 @@ struct ContributorCluster: View {
 private struct MaintainerProfile: View {
     let login: String
     let card: MaintainerCard
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss

@@ -1,0 +1,63 @@
+name: iOS 16 compatibility build
+
+on:
+  push:
+    branches: [ios16-compatibility-ipa]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios16:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install build tools
+        run: brew install xcodegen cmake
+      - name: Cache verified native sources and builds
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mobile/native/ios/build
+          key: ios16-native-${{ runner.arch }}-${{ hashFiles('mobile/native/pins.json', 'mobile/native/ios/**', '!mobile/native/ios/build/**') }}
+      - name: Build Debug and Release for minimum iOS 16.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash mobile/ios/scripts/build-ios16.sh
+      - name: Run Swift Package unit tests, including Combine observation
+        run: bash mobile/ios/scripts/check-swift.sh test
+      - name: Package unsigned IPA for TrollStore-compatible installers
+        env:
+          APP_PATH: mobile/ios/.build-ios16/Build/Products/Release-iphoneos/VoiceStudio.app
+          IPA_PATH: mobile/ios/.build-ios16/VoiceStudio-iOS16-UNSIGNED.ipa
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/voicestudio-ipa"
+          mkdir -p "$STAGE/Payload" "$(dirname "$IPA_PATH")"
+          ditto "$APP_PATH" "$STAGE/Payload/VoiceStudio.app"
+          ditto -c -k --sequesterRsrc --keepParent "$STAGE/Payload" "$IPA_PATH"
+          python3 - "$IPA_PATH" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as ipa:
+              names = set(ipa.namelist())
+              assert 'Payload/VoiceStudio.app/Info.plist' in names, 'IPA missing Payload/VoiceStudio.app/Info.plist'
+              assert any(n.startswith('Payload/VoiceStudio.app/PlugIns/') for n in names), 'IPA missing embedded extensions'
+          print('IPA structure verified')
+          PY
+          shasum -a 256 "$IPA_PATH" > "$IPA_PATH.sha256"
+      - name: Package unsigned app for inspection
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            mobile/ios/.build-ios16/Build/Products/Release-iphoneos/VoiceStudio.app \
+            mobile/ios/.build-ios16/VoiceStudio-iOS16-UNSIGNED-app.zip
+      - name: Upload unsigned IPA, app archive and minimum-OS receipts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: VoiceStudio-iOS16-UNSIGNED-IPA
+          path: |
+            mobile/ios/.build-ios16/VoiceStudio-iOS16-UNSIGNED.ipa
+            mobile/ios/.build-ios16/VoiceStudio-iOS16-UNSIGNED.ipa.sha256
+            mobile/ios/.build-ios16/VoiceStudio-iOS16-UNSIGNED-app.zip
+            mobile/ios/.build-ios16/ios16-*-bundle-verification.json
+          if-no-files-found: error

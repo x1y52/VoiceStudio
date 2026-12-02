@@ -4,7 +4,7 @@ import VoiceStudioKit
 
 private struct HandoffImport: Identifiable { let id = UUID(); let file: URL; let preview: HandoffPreview; let owned: Bool }
 struct HandoffView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @State private var projects: [ProductionProject] = []
     @State private var remote: [HandoffRemote] = []
     @State private var importing = false

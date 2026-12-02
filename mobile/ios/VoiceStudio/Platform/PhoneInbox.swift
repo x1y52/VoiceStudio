@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Combine
 import VoiceStudioKit
 
 struct PhoneIncoming: Identifiable {
@@ -7,10 +7,10 @@ struct PhoneIncoming: Identifiable {
     var text: String?
     var file: URL?
 }
-@MainActor @Observable final class PhoneInbox {
+@MainActor final class PhoneInbox: ObservableObject {
     static let shared = PhoneInbox()
-    var incoming: PhoneIncoming?
-    var route: String?
+    @Published var incoming: PhoneIncoming?
+    @Published var route: String?
     func receive(_ url: URL) throws {
         if url.scheme == "voicestudio",url.host == "workspace" {
             let path = url.pathComponents.filter { $0 != "/" }

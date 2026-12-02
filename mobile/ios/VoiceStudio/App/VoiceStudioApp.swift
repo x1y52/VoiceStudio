@@ -4,11 +4,11 @@ import VoiceStudioKit
 
 @main struct VoiceStudioApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel()
+    @StateObject private var model = AppModel()
     @Environment(\.scenePhase) private var phase
     var body: some Scene {
         WindowGroup {
-            RootView().environment(model)
+            RootView().environmentObject(model)
                 .environment(\.locale, Locale(identifier: model.language.isEmpty ? Locale.current.identifier : model.language))
                 .preferredColorScheme(model.theme.mode == .system ? nil : (model.theme.mode == .light ? .light : .dark))
                 .task {
@@ -20,7 +20,7 @@ import VoiceStudioKit
                     if model.connection.client != nil { await model.perform { try await model.refresh() }; model.monitor() }
                     model.acceptUpload()
                 }
-                .onChange(of: phase) { _, phase in
+                .onChange(of: phase) { phase in
                     model.phone.diagnosticsActivityChanged(active: phase == .active)
                     if phase == .active {
                         model.acceptUpload()

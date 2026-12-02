@@ -3,7 +3,7 @@ import VoiceStudioKit
 
 struct IncomingView: View {
     let incoming: PhoneIncoming
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @State private var workflow: PhoneWorkflow?
     var body: some View {
         Page {

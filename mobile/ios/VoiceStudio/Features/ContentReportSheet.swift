@@ -3,7 +3,7 @@ import VoiceStudioKit
 
 /// The Report action on a generated result (SPEC.md → Reporting generated content).
 struct ReportButton: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     let subject: ContentReportSubject
     @Binding var reporting: ContentReportSubject?
     /// The result's title, so VoiceOver says what is being reported.
@@ -24,7 +24,7 @@ extension View {
 }
 
 struct ContentReportSheet: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @Environment(\.dismiss) private var dismiss
     let subject: ContentReportSubject

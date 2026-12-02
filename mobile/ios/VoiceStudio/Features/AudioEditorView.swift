@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import VoiceStudioKit
 
 struct AudioEditorView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @State private var document: PhoneAudioDocument?
     @State private var sourceName = ""
@@ -17,7 +17,7 @@ struct AudioEditorView: View {
     @State private var work: Task<Void,Never>?
     @State private var format = "wav"
     @State private var shared: SharedFile?
-    @State private var player = AudioPlayer()
+    @StateObject private var player = AudioPlayer()
     @State private var workspace = FileManager.default.temporaryDirectory.appendingPathComponent("audio-editor-"+UUID().uuidString)
     var body: some View {
         Page {
@@ -76,7 +76,7 @@ struct AudioEditorView: View {
             if case .success(let url) = reply { open(url) } else { model.error = ClientError("mobile.errors.file") }
         }
         .sheet(item: $shared) { ShareSheet(items: [$0.url]) }
-        .onChange(of: options) { _,_ in player.clear() }
+        .onChange(of: options) { _ in player.clear() }
         .onAppear { leaving = false }
         .onDisappear { leaving = true; player.clear(); if let work { work.cancel() } else { try? FileManager.default.removeItem(at: workspace) } }
     }

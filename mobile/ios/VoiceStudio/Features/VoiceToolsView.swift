@@ -3,10 +3,10 @@ import VoiceStudioKit
 import UniformTypeIdentifiers
 
 struct VoiceToolsView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @Environment(\.scenePhase) private var phase
-    @State private var recorder = Recorder()
+    @StateObject private var recorder = Recorder()
     @State private var recordingTask: Task<Void,Never>?
     @State private var recordingConsent = false
     @State private var mode = "convert"
@@ -24,7 +24,7 @@ struct VoiceToolsView: View {
     @State private var running = false
     @State private var progress = 0.0
     @State private var work: Task<Void,Never>?
-    @State private var player = AudioPlayer()
+    @StateObject private var player = AudioPlayer()
     private var tts: PhoneModel? { model.phone.selectedModel("production-tts",.tts) }
     private var clone: PhoneModel? { model.phone.selectedModel("production-clone",.clone) }
     private var asr: PhoneModel? { model.phone.selectedModel("convert-asr",.asr) }
@@ -93,14 +93,14 @@ struct VoiceToolsView: View {
                 .studioButton(.primary).disabled(!ready).padding(.horizontal,Theme.compactInset).padding(.vertical,VSTokens.spacingGap/2)
         }
         .task { await model.phone.refresh() }
-        .onChange(of: mode) { _,_ in player.clear(); results = []; transcript = "" }
+        .onChange(of: mode) { _ in player.clear(); results = []; transcript = "" }
         .fileImporter(isPresented: $importing,allowedContentTypes: [.audio]) { result in
             switch result { case .success(let url): source = SelectedMedia(url: url); case .failure: model.error = ClientError("mobile.errors.file") }
         }
         .sheet(item: $shared) { ShareSheet(items: [$0.url]) }
         .contentReportSheet($reporting)
-        .onChange(of: recorder.seconds) { _,seconds in if seconds >= 29 && recorder.recording { recorder.stop(); source = recorder.file.map { SelectedMedia(url: $0) } } }
-        .onChange(of: phase) { _,value in if value != .active {
+        .onChange(of: recorder.seconds) { seconds in if seconds >= 29 && recorder.recording { recorder.stop(); source = recorder.file.map { SelectedMedia(url: $0) } } }
+        .onChange(of: phase) { value in if value != .active {
             recordingTask?.cancel()
             if recorder.recording { recorder.stop(); if let file = recorder.file { try? FileManager.default.removeItem(at: file) }; source = nil }
         } }

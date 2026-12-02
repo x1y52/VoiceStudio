@@ -1,5 +1,5 @@
+import Combine
 import Foundation
-import Observation
 
 /// Reporting generated content (contract: SPEC.md → Reporting generated content).
 public enum ContentReportReason: String, CaseIterable, Codable, Sendable {
@@ -115,12 +115,12 @@ public enum ContentReportOutcome: Equatable, Sendable {
 }
 
 /// Drafts and send state per result. Nothing is sent until `send`.
-@MainActor @Observable public final class ContentReports {
+@MainActor public final class ContentReports: ObservableObject {
     public enum Phase: Equatable, Sendable { case editing, sending, failed, rateLimited, invalid }
-    private var drafts: [String: ContentReportDraft] = [:]
-    private var phases: [String: Phase] = [:]
-    @ObservationIgnored private let client: ContentReportClient
-    @ObservationIgnored private let appVersion: String
+    @Published private var drafts: [String: ContentReportDraft] = [:]
+    @Published private var phases: [String: Phase] = [:]
+    private let client: ContentReportClient
+    private let appVersion: String
     public init(client: ContentReportClient, appVersion: String) { self.client = client; self.appVersion = appVersion }
     /// Returns the kept draft, or starts one (with a new idempotency key) when the sheet first opens.
     @discardableResult public func open(_ subject: ContentReportSubject) -> ContentReportDraft {

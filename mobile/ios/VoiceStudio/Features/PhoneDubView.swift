@@ -9,7 +9,7 @@ struct PhoneDubView: View {
     var batchMode = false
     @State private var batchSources: [SelectedMedia] = []
     private var records: [PhoneDubRecord] { model.phone.dubs.filter { projectID == nil || $0.id == projectID } }
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     var connect = false
     @State private var source: SelectedMedia?
@@ -124,7 +124,7 @@ struct PhoneDubView: View {
         .sheet(item: $shared) { file in ShareSheet(items: [file.url]) }
         .sheet(item: $saved) { file in SaveFileSheet(url: file.url) }
         .sheet(item: $playing) { file in PhoneDubPlayback(url: file.url) }
-        .onChange(of: model.phone.voices) { _, voices in if !voices.contains(where: { $0.id.uuidString == voice }) { voice = "" } }
+        .onChange(of: model.phone.voices) { voices in if !voices.contains(where: { $0.id.uuidString == voice }) { voice = "" } }
         .refreshable { await model.phone.refresh() }
         .onDisappear { creating?.cancel() }
     }
@@ -172,7 +172,7 @@ struct PhoneDubView: View {
     }
 }
 struct PhoneDubPlayback: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     let url: URL
     @State private var player: AVPlayer?
     @MainActor static func startPlayback(url: URL) throws -> AVPlayer {

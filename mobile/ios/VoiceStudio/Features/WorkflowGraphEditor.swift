@@ -17,7 +17,7 @@ func workflowGraphStepKey(_ kind: String) -> String {
 struct WorkflowGraphEditor: View {
     @Binding var graph: WorkflowGraph
     let voices: [SelectionOption]
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @State private var kind = "condition"
     private var languages: [SelectionOption] { model.languages.dubOptions.map { .init(id: $0.code,title: $0.name) } }

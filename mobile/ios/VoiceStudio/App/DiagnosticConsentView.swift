@@ -3,7 +3,7 @@ import VoiceStudioKit
 
 /// This choice is independent of the preceding usage-analytics choice.
 struct DiagnosticConsentView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     var body: some View {
         Page {

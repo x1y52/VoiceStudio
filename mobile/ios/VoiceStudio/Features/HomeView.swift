@@ -3,10 +3,10 @@ import VoiceStudioKit
 
 /// Electron's dashboard hierarchy, backed by the phone's real libraries.
 struct HomeView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var player = AudioPlayer()
+    @StateObject private var player = AudioPlayer()
     @State private var creatingClone = false
     var body: some View {
         Page {
@@ -101,7 +101,7 @@ struct HomeView: View {
         }
         .studioNavigationTitle(model.t("nav.home"))
         .toolbar { NavigationLink { PhoneDubView(libraryOnly: true) } label: { Label(model.t("projects.title"), systemImage: "folder") } }
-        .fullScreenCover(isPresented: $creatingClone) { NavigationStack { CloneView() }.environment(model) }
+        .fullScreenCover(isPresented: $creatingClone) { NavigationStack { CloneView() }.environmentObject(model) }
         .task { await model.phone.refresh() }
         .refreshable { await model.phone.refresh(); if model.connection.client != nil { await model.perform { try await model.refresh() } } }
         .onDisappear { player.pause() }

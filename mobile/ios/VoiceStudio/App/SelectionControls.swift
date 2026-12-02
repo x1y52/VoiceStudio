@@ -16,7 +16,7 @@ struct SelectionOption: Identifiable {
 }
 
 struct ModelRamWarning: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     let items: [PhoneModel]
     var body: some View {
@@ -28,7 +28,7 @@ struct ModelRamWarning: View {
 }
 
 struct PhoneModelPicker: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     let label: String
     @Binding var selection: String
     let items: [PhoneModel]
@@ -70,7 +70,7 @@ struct SelectionRow: View {
 }
 
 struct ChoicePicker: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     let label: String
     @Binding var selection: String
@@ -152,7 +152,7 @@ struct ChoicePicker: View {
 }
 
 struct SearchEmptyState: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     let query: String
     var body: some View {
@@ -164,7 +164,7 @@ struct SearchEmptyState: View {
 
 /// The modal owns the draft. Parent tasks only change when Confirm is pressed.
 struct LanguageSelectionSheet: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @Environment(\.dismiss) private var dismiss
     let includesUnavailable: Bool
@@ -222,7 +222,7 @@ struct LanguageSelectionSheet: View {
 }
 
 struct SelectedFileRow: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     let name: String
     let remove: () -> Void
     var body: some View {
@@ -240,7 +240,7 @@ struct SelectedFileRow: View {
 /// toolbar (no Done) and hides sheet toolbar items while active, so every search
 /// in the app uses this plain field instead.
 struct SearchField: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     let prompt: String
     @Binding var text: String
@@ -267,7 +267,7 @@ struct SearchField: View {
 
 /// Destructive confirmations use the same token surfaces/shapes as every other sheet.
 struct DeleteConfirmation: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @Environment(\.dismiss) private var dismiss
     let title: String
@@ -285,7 +285,7 @@ struct DeleteConfirmation: View {
 }
 
 struct InfoButton: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     let title: String
     let detail: String
@@ -308,7 +308,7 @@ struct InfoButton: View {
     }
 }
 struct EmptyState: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     let key: String
     var icon = "waveform"

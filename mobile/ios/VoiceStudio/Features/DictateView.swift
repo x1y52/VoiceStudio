@@ -2,7 +2,7 @@ import SwiftUI
 import VoiceStudioKit
 
 struct DictateView: View {
-    @Environment(AppModel.self) private var model
+    @EnvironmentObject private var model: AppModel
     @Environment(\.vsTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var preference: TaskLocation?
@@ -38,7 +38,7 @@ struct DictateView: View {
             if route == .phone { ModelRamWarning(items: [phoneModel].compactMap { $0 }) }
             if text.isEmpty {
                 Spacer(minLength: 0)
-                ContentUnavailableView {
+                StudioUnavailableView {
                     Label(model.t("mobile.ios.transcript"), systemImage: "waveform")
                 } description: {
                     if route == .download, let phoneModel {
@@ -70,8 +70,8 @@ struct DictateView: View {
             }.background(.bar)
         }
         .task { preference = model.phone.preference("dictate"); await model.phone.refresh(); await readiness() }
-        .onChange(of: preference) { _, _ in Task { await readiness() } }
-        .onChange(of: route) { _, _ in Task { await readiness() } }
+        .onChange(of: preference) { _ in Task { await readiness() } }
+        .onChange(of: route) { _ in Task { await readiness() } }
         .refreshable { await readiness() }
         .onDisappear { saveTranscript(); capturing?.cancel(); receiving?.cancel(); audio.stop(); listening = false; finalizing = false; Task { await stream.close() } }
     }
@@ -81,7 +81,7 @@ struct DictateView: View {
                 if listening { stop() } else { start() }
             } label: {
                 Image(systemName: listening ? "stop.fill" : "mic.fill")
-                    .font(.largeTitle).symbolEffect(.pulse, isActive: listening && !reduceMotion).frame(width: 88, height: 88)
+                    .font(.largeTitle).studioPulse(isActive: listening && !reduceMotion).frame(width: 88, height: 88)
                     .foregroundStyle(theme.color("messageActionForeground"))
                     .background(theme.color("messageAction"), in: Circle())
             }.buttonStyle(.plain).frame(maxWidth: .infinity, minHeight: 104)

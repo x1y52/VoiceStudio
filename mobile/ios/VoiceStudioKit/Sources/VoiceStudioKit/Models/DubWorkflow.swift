@@ -1,5 +1,5 @@
+import Combine
 import Foundation
-import Observation
 
 public enum DubStage: String, Codable, Sendable { case preparing, transcribing, translating, rendering, done, failed, cancelled }
 public struct DubLanguage: Codable, Hashable, Identifiable, Sendable {
@@ -28,18 +28,18 @@ public struct DubCheckpoint: Codable, Sendable {
 }
 
 /// State is saved after each acknowledged host transition. UI navigation never owns the host job.
-@MainActor @Observable public final class DubWorkflow {
-    public private(set) var checkpoint: DubCheckpoint?
-    public private(set) var progress: Double = 0
-    public private(set) var error: ClientError?
-    public private(set) var monitoring = false
-    public private(set) var pendingTranslation: TranslationEngine?
+@MainActor public final class DubWorkflow: ObservableObject {
+    @Published public private(set) var checkpoint: DubCheckpoint?
+    @Published public private(set) var progress: Double = 0
+    @Published public private(set) var error: ClientError?
+    @Published public private(set) var monitoring = false
+    @Published public private(set) var pendingTranslation: TranslationEngine?
     public private(set) var failureWasRemoteTask = false
     public private(set) var failureDiagnosticObservation: CompanionDiagnosticObservation?
-    @ObservationIgnored public var diagnosticObservation: (@MainActor () -> CompanionDiagnosticObservation?)?
-    @ObservationIgnored private var submittedTasks: [String:CompanionDiagnosticObservation]=[:]
-    @ObservationIgnored private var revision = UUID()
-    @ObservationIgnored private let defaults: UserDefaults
+    public var diagnosticObservation: (@MainActor () -> CompanionDiagnosticObservation?)?
+    private var submittedTasks: [String:CompanionDiagnosticObservation]=[:]
+    private var revision = UUID()
+    private let defaults: UserDefaults
     public init(defaults: UserDefaults = .standard) { self.defaults = defaults; checkpoint = defaults.data(forKey: "dubCheckpoint").flatMap { try? JSONDecoder().decode(DubCheckpoint.self, from: $0) } }
     public func begin(_ upload: DubUpload, api: APIClient, languages: [DubLanguage], profile: String,diagnosticSubmission: CompanionDiagnosticObservation? = nil) throws {
         try DubVoiceChoice.validate(profile)

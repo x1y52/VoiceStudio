@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "VoiceStudioKit",
-    platforms: [.iOS(.v17), .macOS(.v14)],
+    platforms: [.iOS(.v16), .macOS(.v14)],
     products: [.library(name: "VoiceStudioKit", targets: ["VoiceStudioKit"])],
     targets: [
         .target(name: "VSLame",path: "Sources/VSNative/Lame",

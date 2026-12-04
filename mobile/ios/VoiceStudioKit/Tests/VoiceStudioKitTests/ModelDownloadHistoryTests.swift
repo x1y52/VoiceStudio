@@ -108,3 +108,64 @@ func rangeChecksumRetainsExistingAndRecoveredByteLineage(_ scenario:String) asyn
     }
     #expect(await transport.hosts==["huggingface.co","hf-mirror.com"])
 }
+
+private struct RecordedModelRange:Sendable {let offset:Int64;let host:String}
+
+
+private actor ModelChunkSourceTransport:HTTPTransport {
+    let root:URL
+    let bytes:Data
+    let preferredRangeBytes:Int64=16_777_216
+    private(set) var requests:[RecordedModelRange]=[]
+    init(root:URL,bytes:Data) {self.root=root;self.bytes=bytes}
+    func send(_ request:URLRequest) async throws -> HTTPReply {throw ClientError("fixture.unused")}
+    func download(_ request:URLRequest) async throws -> DownloadReply {
+        let range=try #require(request.value(forHTTPHeaderField:"Range"))
+        let bounds=range.dropFirst(6).split(separator:"-").compactMap {Int64($0)}
+        #expect(bounds.count==2)
+        let lower=Int(bounds[0]),upper=Int(bounds[1])+1
+        requests.append(RecordedModelRange(offset:bounds[0],host:try #require(request.url?.host)))
+        let file=root.appendingPathComponent("chunk-\(UUID().uuidString)")
+        try bytes.subdata(in:lower..<upper).write(to:file)
+        return DownloadReply(file:file,status:206,headers:["content-range":"bytes \(bounds[0])-\(bounds[1])/\(bytes.count)"])
+    }
+}
+@Test func laterParallelRangesKeepThePrimaryHostFirst() async throws {
+    let root=FileManager.default.temporaryDirectory.appendingPathComponent("model-range-host-order-"+UUID().uuidString)
+    defer {try? FileManager.default.removeItem(at:root)}
+    let bytes=Data(repeating:0x5a,count:33_554_435)
+    let hash=SHA256.hash(data:bytes).map {String(format:"%02x",$0)}.joined()
+    let model=modelHistoryFixture(size:Int64(bytes.count),hash:hash)
+    let store=try ModelStore(root:root,available:{_ in Int64.max})
+    let transport=ModelChunkSourceTransport(root:root,bytes:bytes)
+    try await store.download(model,wifi:{true},transport:transport)
+    #expect(await transport.requests.first(where:{$0.offset==16_777_216})?.host=="huggingface.co")
+    #expect(await store.installed(model))
+}
+
+private actor ModelRateLimitFallbackTransport:HTTPTransport {
+    let root:URL
+    private(set) var hosts:[String]=[]
+    private var limited=false
+    init(root:URL) {self.root=root}
+    func send(_ request:URLRequest) async throws -> HTTPReply {throw ClientError("fixture.unused")}
+    func download(_ request:URLRequest) async throws -> DownloadReply {
+        let host=try #require(request.url?.host);hosts.append(host)
+        let file=root.appendingPathComponent("response-\(hosts.count)")
+        if host=="huggingface.co" && !limited {
+            limited=true;try Data().write(to:file)
+            return DownloadReply(file:file,status:429,headers:["retry-after":"30"])
+        }
+        try Data("fixture".utf8).write(to:file)
+        return DownloadReply(file:file,status:206,headers:["content-range":"bytes 0-6/7"])
+    }
+}
+@Test func rateLimitedPrimaryImmediatelyFallsBackToMirror() async throws {
+    let root=FileManager.default.temporaryDirectory.appendingPathComponent("model-rate-limit-fallback-"+UUID().uuidString)
+    defer {try? FileManager.default.removeItem(at:root)}
+    let store=try ModelStore(root:root,available:{_ in Int64.max})
+    let transport=ModelRateLimitFallbackTransport(root:root)
+    try await store.download(modelHistoryFixture(),wifi:{true},transport:transport)
+    #expect(await transport.hosts==["huggingface.co","hf-mirror.com"])
+    #expect(await store.installed(modelHistoryFixture()))
+}

@@ -357,10 +357,18 @@ public actor ModelStore {
             var retryAfter: Int?
             let fixedHost = file.url.flatMap { URL(string: $0)?.host }
             let hosts = fixedHost != nil && fixedHost != "huggingface.co" ? [fixedHost!] : ["huggingface.co","hf-mirror.com"]
-            let sources = hosts.allSatisfy { sourceRates[$0] != nil } ? hosts.sorted { sourceRates[$0,default: 0] > sourceRates[$1,default: 0] } : (offset >= max(16_777_216,transport.preferredRangeBytes) ? Array(hosts.reversed()) : hosts)
+            let sources = hosts.enumerated().sorted { left, right in
+                if let leftRate = sourceRates[left.element], let rightRate = sourceRates[right.element], leftRate != rightRate { return leftRate > rightRate }
+                if sourceRates[left.element] != nil && sourceRates[right.element] == nil { return true }
+                if sourceRates[left.element] == nil && sourceRates[right.element] != nil { return false }
+                return left.offset < right.offset
+            }.map(\.element)
             for host in sources where !permanent.contains(host) {
                 try Task.checkCancellation(); try checkPermission(model)
-                if let until = sourceCooldowns[host],until > Date() { try await Task.sleep(for: .seconds(until.timeIntervalSinceNow)) }
+                if let until = sourceCooldowns[host],until > Date() {
+                    retryAfter = max(retryAfter ?? 0,Int(ceil(until.timeIntervalSinceNow)))
+                    continue
+                }
                 try Task.checkCancellation(); try checkPermission(model)
                 let url: URL
                 if let fixed = file.url {
@@ -398,7 +406,7 @@ public actor ModelStore {
                             retryAfter = Int(raw) ?? HTTPDate.secondsUntil(raw)
                         }
                         lastFailure = URLError(.badServerResponse)
-                        if reply.status == 429 { sourceCooldowns[host] = Date().addingTimeInterval(Double(min(3600,max(1,retryAfter ?? 1)))) ; break }
+                        if reply.status == 429 { sourceCooldowns[host] = Date().addingTimeInterval(Double(min(3600,max(1,retryAfter ?? 1)))) ; continue }
                     } else {
                         let failure = ClientError("mobile.local.download_failed")
                         if reply.origin == .recovered { throw HistoricalModelDownloadFailure(failure) }
